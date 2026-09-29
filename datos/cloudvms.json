@@ -1,0 +1,17 @@
+[
+  {
+    "id": "1790671936219m2xtn",
+    "nombre": "AWS-Demo",
+    "proveedor": "",
+    "tipo": "aws",
+    "ip": "ec2-demo.compute.amazonaws.com",
+    "puerto": 2222,
+    "usuario": "ec2-user",
+    "clave": "",
+    "urlPanel": "",
+    "region": "us-east-1",
+    "keyPair": "demo-key",
+    "notas": "",
+    "activa": true
+  }
+]

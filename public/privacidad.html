@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de Privacidad - Cyber Nexus</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/legal.css">
+</head>
+<body>
+    <nav class="legal-nav">
+        <div class="legal-nav-inner">
+            <a href="/" class="legal-nav-brand">
+                <i class="fa-solid fa-cube"></i> CYBER NEXUS
+            </a>
+            <div class="legal-nav-links">
+                <a href="/privacidad.html" class="activo">Privacidad</a>
+                <a href="/terminos.html">Términos</a>
+                <a href="/dmca.html">DMCA</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="legal-hero">
+        <h1>Política de Privacidad</h1>
+        <p class="version">Última actualización: 15 de septiembre de 2025 | Versión 2.0</p>
+    </header>
+
+    <main class="legal-container">
+        <div class="legal-actions">
+            <button class="legal-btn legal-btn-primario" onclick="descargarMD()">
+                <i class="fa-solid fa-download"></i> Descargar como Markdown
+            </button>
+            <button class="legal-btn legal-btn-secundario" onclick="window.print()">
+                <i class="fa-solid fa-print"></i> Imprimir
+            </button>
+        </div>
+
+        <div class="legal-notice">
+            <p><strong>Compromiso de privacidad:</strong> Cyber Nexus valora su privacidad. Esta política describe qué información recopilamos, cómo la utilizamos y qué derechos tiene sobre sus datos personales. Al utilizar nuestra Plataforma, usted consiente las prácticas descritas en este documento.</p>
+        </div>
+
+        <section class="legal-section" id="sec1">
+            <h2><span class="legal-section-number">1</span> Información que Recopilamos</h2>
+            <h3>1.1 Información proporcionada por el usuario</h3>
+            <p>Al registrarse o utilizar ciertas funciones de Cyber Nexus, podemos recopilar:</p>
+            <ul>
+                <li><strong>Nombre de usuario:</strong> Identificador público dentro de la Plataforma.</li>
+                <li><strong>Contraseña:</strong> Almacenada de forma cifrada mediante algoritmos de hashing seguros (SHA-256 con salt).</li>
+                <li><strong>Token de sesión:</strong> Generado automáticamente para mantener su sesión activa.</li>
+                <li><strong>Foto de perfil:</strong> Imagen opcional proporcionada por el usuario (URL o archivo subido).</li>
+                <li><strong>Preferencias:</strong> Configuraciones de idioma, tema visual y efectos de interfaz.</li>
+            </ul>
+
+            <h3>1.2 Información de terceros</h3>
+            <p>Si vincula su cuenta de Patreon, recopilamos:</p>
+            <ul>
+                <li>Identificador único de Patreon.</li>
+                <li>Dirección de correo electrónico asociada a Patreon.</li>
+                <li>Nivel de suscripción activo y estado de la membresía.</li>
+            </ul>
+            <p>Esta información se obtiene únicamente a través de los mecanismos de autorización OAuth proporcionados por Patreon, con su consentimiento explícito.</p>
+
+            <h3>1.3 Información técnica</h3>
+            <p>De forma automática, nuestros servidores pueden registrar:</p>
+            <ul>
+                <li>Dirección IP (utilizada temporalmente para medidas anti-abuso).</li>
+                <li>Agente de usuario del navegador y sistema operativo.</li>
+                <li>Marca de tiempo de las solicitudes.</li>
+                <li>Identificador de dispositivo (generado localmente, no persistente).</li>
+            </ul>
+        </section>
+
+        <section class="legal-section" id="sec2">
+            <h2><span class="legal-section-number">2</span> Cómo Utilizamos su Información</h2>
+            <p>La información recopilada se utiliza exclusivamente para los siguientes propósitos:</p>
+            <div class="legal-dl">
+                <div class="legal-dt">Autenticación</div>
+                <div class="legal-dd">Verificar su identidad y mantener su sesión segura.</div>
+                <div class="legal-dt">Personalización</div>
+                <div class="legal-dd">Adaptar la interfaz, idioma y beneficios según sus preferencias y nivel de suscripción.</div>
+                <div class="legal-dt">Comunicación</div>
+                <div class="legal-dd">Enviar notificaciones relevantes sobre cambios en el servicio o su cuenta.</div>
+                <div class="legal-dt">Seguridad</div>
+                <div class="legal-dd">Detectar y prevenir accesos no autorizados, spam o abuso de la Plataforma.</div>
+                <div class="legal-dt">Cumplimiento</div>
+                <div class="legal-dd">Cumplir con obligaciones legales y responder a solicitudes válidas de autoridades.</div>
+            </div>
+        </section>
+
+        <section class="legal-section" id="sec3">
+            <h2><span class="legal-section-number">3</span> Almacenamiento y Seguridad</h2>
+            <h3>3.1 Almacenamiento local</h3>
+            <p>Cyber Nexus utiliza un modelo de almacenamiento basado en archivos JSON locales. Los datos se almacenan en el servidor donde se ejecuta la instancia de la Plataforma. No utilizamos bases de datos en la nube de terceros para información de usuarios.</p>
+
+            <h3>3.2 Medidas de seguridad</h3>
+            <p>Implementamos las siguientes medidas para proteger sus datos:</p>
+            <ul>
+                <li><strong>Cifrado de contraseñas:</strong> Todas las contraseñas se almacenan mediante hashing SHA-256 con salt aleatorio.</li>
+                <li><strong>Tokens de sesión:</strong> Generados criptográficamente y rotados periódicamente.</li>
+                <li><strong>Control de acceso:</strong> El panel de administración requiere credenciales separadas y está protegido contra accesos no autorizados.</li>
+                <li><strong>Respaldos:</strong> Los datos se respaldan periódicamente en formato ZIP con copias locales.</li>
+            </ul>
+
+            <h3>3.3 Retención</h3>
+            <p>Conservamos su información mientras su cuenta esté activa. Si solicita la eliminación de su cuenta, sus datos personales serán eliminados dentro de un plazo razonable, salvo aquellos que debamos conservar para cumplir con obligaciones legales.</p>
+        </section>
+
+        <section class="legal-section" id="sec4">
+            <h2><span class="legal-section-number">4</span> Compartición de Información</h2>
+            <p>Cyber Nexus <strong>no vende, alquila ni comercializa</strong> información personal de sus usuarios con terceros. La información solo puede ser compartida en las siguientes circunstancias:</p>
+            <ul>
+                <li><strong>Con su consentimiento:</strong> Cuando usted autoriza explícitamente la compartición.</li>
+                <li><strong>Proveedores de servicios:</strong> Únicamente Patreon, para la gestión de suscripciones y beneficios asociados.</li>
+                <li><strong>Obligaciones legales:</strong> Cuando sea requerido por ley, orden judicial o proceso legal válido.</li>
+                <li><strong>Protección de derechos:</strong> Para investigar y prevenir actividades fraudulentas o que violen estos Términos.</li>
+            </ul>
+        </section>
+
+        <section class="legal-section" id="sec5">
+            <h2><span class="legal-section-number">5</span> Sus Derechos</h2>
+            <p>Dependiendo de su jurisdicción, usted puede tener los siguientes derechos respecto a sus datos personales:</p>
+            <ul>
+                <li><strong>Acceso:</strong> Solicitar una copia de la información que tenemos sobre usted.</li>
+                <li><strong>Rectificación:</strong> Corregir información inexacta o incompleta.</li>
+                <li><strong>Eliminación:</strong> Solicitar la eliminación de su cuenta y datos asociados.</li>
+                <li><strong>Portabilidad:</strong> Solicitar la exportación de sus datos en formato legible.</li>
+                <li><strong>Oposición:</strong> Oponerse al procesamiento de sus datos para fines específicos.</li>
+            </ul>
+            <p>Para ejercer cualquiera de estos derechos, contacte al Administrador a través de los canales designados en la Plataforma.</p>
+        </section>
+
+        <section class="legal-section" id="sec6">
+            <h2><span class="legal-section-number">6</span> Cookies y Tecnologías Similares</h2>
+            <p>Cyber Nexus utiliza almacenamiento local del navegador (localStorage) para:</p>
+            <ul>
+                <li>Mantener su sesión activa mediante el token de autenticación.</li>
+                <li>Recordar sus preferencias de idioma y configuración visual.</li>
+                <li>Almacenar temporalmente estados de la interfaz (como filtros de categoría).</li>
+            </ul>
+            <p>No utilizamos cookies de seguimiento de terceros, ni publicidad comportamental basada en cookies.</p>
+        </section>
+
+        <section class="legal-section" id="sec7">
+            <h2><span class="legal-section-number">7</span> Enlaces a Terceros</h2>
+            <p>La Plataforma contiene enlaces a sitios web de terceros. Esta Política de Privacidad no se aplica a dichos sitios. Le recomendamos revisar las políticas de privacidad de cada sitio externo que visite.</p>
+        </section>
+
+        <section class="legal-section" id="sec8">
+            <h2><span class="legal-section-number">8</span> Cambios a esta Política</h2>
+            <p>Podemos actualizar esta Política de Privacidad periódicamente. Las modificaciones entrarán en vigor en el momento de su publicación en la Plataforma. El uso continuado del servicio después de dichos cambios constituirá su aceptación de la Política revisada.</p>
+        </section>
+
+        <section class="legal-section" id="sec9">
+            <h2><span class="legal-section-number">9</span> Contacto</h2>
+            <p>Para cualquier consulta sobre esta Política de Privacidad o para ejercer sus derechos, contacte al Administrador a través de:</p>
+            <ul>
+                <li>El sistema de mensajería interno de la Plataforma.</li>
+                <li>Los canales oficiales de Patreon vinculados a Cyber Nexus.</li>
+                <li>Correo electrónico disponible en la sección de contacto del portal.</li>
+            </ul>
+        </section>
+    </main>
+
+    <footer class="legal-footer">
+        <p>© 2025 Cyber Nexus. Todos los derechos reservados. | <a href="/">Volver al portal</a></p>
+    </footer>
+
+    <script>
+    function descargarMD() {
+        const md = `# Política de Privacidad - Cyber Nexus
+**Última actualización:** 15 de septiembre de 2025 | **Versión:** 2.0
+
+---
+
+> **Compromiso de privacidad:** Cyber Nexus valora su privacidad. Esta política describe qué información recopilamos, cómo la utilizamos y qué derechos tiene sobre sus datos personales.
+
+---
+
+## 1. Información que Recopilamos
+
+### 1.1 Información proporcionada por el usuario
+- **Nombre de usuario:** Identificador público dentro de la Plataforma.
+- **Contraseña:** Almacenada de forma cifrada mediante SHA-256 con salt.
+- **Token de sesión:** Generado automáticamente.
+- **Foto de perfil:** Imagen opcional.
+- **Preferencias:** Idioma, tema visual y efectos.
+
+### 1.2 Información de terceros (Patreon)
+- Identificador único de Patreon.
+- Correo electrónico asociado.
+- Nivel de suscripción activo.
+
+### 1.3 Información técnica
+- Dirección IP (uso temporal anti-abuso).
+- Agente de usuario y sistema operativo.
+- Marca de tiempo de solicitudes.
+
+## 2. Cómo Utilizamos su Información
+
+| Propósito | Descripción |
+|-----------|-------------|
+| Autenticación | Verificar identidad y mantener sesión segura |
+| Personalización | Adaptar interfaz y beneficios |
+| Comunicación | Notificaciones sobre cambios en el servicio |
+| Seguridad | Detectar accesos no autorizados |
+| Cumplimiento | Responder a obligaciones legales |
+
+## 3. Almacenamiento y Seguridad
+
+### 3.1 Almacenamiento local
+Cyber Nexus utiliza archivos JSON locales. No utilizamos bases de datos en la nube de terceros.
+
+### 3.2 Medidas de seguridad
+- Contraseñas con hashing SHA-256 + salt.
+- Tokens de sesión criptográficos.
+- Panel de administración protegido.
+- Respaldos periódicos en ZIP.
+
+### 3.3 Retención
+Los datos se conservan mientras la cuenta esté activa. Eliminación bajo solicitud del usuario.
+
+## 4. Compartición de Información
+
+Cyber Nexus **no vende ni comercializa** información personal. Solo se comparte con:
+- Patreon (gestión de suscripciones).
+- Autoridades legales (bajo requerimiento válido).
+
+## 5. Sus Derechos
+
+- Acceso, rectificación, eliminación.
+- Portabilidad de datos.
+- Oposición al procesamiento.
+
+## 6. Cookies y Tecnologías Similares
+
+Utilizamos localStorage para sesión, preferencias de idioma y configuración visual. No usamos cookies de terceros.
+
+## 7. Enlaces a Terceros
+
+Esta política no aplica a sitios externos enlazados desde la Plataforma.
+
+## 8. Cambios a esta Política
+
+Las modificaciones entran en vigor al publicarse. El uso continuado implica aceptación.
+
+## 9. Contacto
+
+Contacte al Administrador a través del sistema interno o los canales de Patreon.
+
+---
+
+*© 2025 Cyber Nexus. Todos los derechos reservados.*
+`;
+        const blob = new Blob([md], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'CyberNexus_Politica_de_Privacidad.md';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+    </script>
+</body>
+</html>

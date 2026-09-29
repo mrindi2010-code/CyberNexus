@@ -1,0 +1,16 @@
+{
+  "monetag": {
+    "directLink": "",
+    "metaTag": "",
+    "pushEnabled": false,
+    "pushScript": ""
+  },
+  "musica": {
+    "url": "/musica/fondo.mp3",
+    "activa": false,
+    "volumen": 0.5
+  },
+  "patreonTierConfig": {},
+  "nombreSitio": "Cyber Nexus",
+  "descripcionSitio": "Portal de recursos"
+}

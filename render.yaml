@@ -1,0 +1,28 @@
+# ============================================================
+#  CYBER NEXUS - Blueprint para Render.com
+#  Este archivo permite deploy automatico en Render.com
+# ============================================================
+services:
+  - type: web
+    name: cyber-nexus
+    runtime: node
+    buildCommand: npm install
+    startCommand: node server.js
+    plan: free
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ADMIN_USER
+        generateValue: true
+      - key: ADMIN_PASS
+        generateValue: true
+      - key: PIN_REGISTRO
+        generateValue: true
+      - key: PATREON_CLIENT_ID
+        sync: false
+      - key: PATREON_CLIENT_SECRET
+        sync: false
+      - key: PATREON_CREATOR_ACCESS_TOKEN
+        sync: false
+      - key: MONETAG_DIRECT_LINK
+        sync: false

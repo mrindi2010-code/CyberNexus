@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Nexus - Portal de Recursos</title>
+    <!-- NEXUS_INYECCION -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/css/estilos.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128760;</text></svg>">
+</head>
+<body>
+    <div id="efecto-crt" class="crt-overlay"></div>
+
+    <header class="cabecera">
+        <div class="cabecera-interna">
+            <div class="marca">
+                <div class="marca-icono"><i class="fa-solid fa-satellite-dish"></i></div>
+                <div>
+                    <div class="marca-titulo">CYBER NEXUS</div>
+                    
+                    <a href="/privacidad.html" class="marca-sub enlace-privacidad">
+                        <i class="fa-solid fa-shield-halved"></i> POLITICA DE PRIVACIDAD
+                    </a>
+                </div>
+            </div>
+            <div class="cabecera-acciones">
+                <button id="boton-musica" class="boton boton-pequeno" onclick="alternarMusica()">
+                    <i class="fa-solid fa-music"></i><span id="texto-musica">MUSICA: ON</span>
+                </button>
+                <button id="boton-crt" class="boton boton-pequeno boton-magenta" onclick="alternarCRT()">
+                    <i class="fa-solid fa-tv"></i><span id="texto-crt">CRT: ON</span>
+                </button>
+                <select id="selector-idioma" class="entrada" style="width:auto;min-width:60px;font-size:12px;" onchange="cambiarIdioma(this.value)">
+                    <option value="es">ES</option>
+                    <option value="en">EN</option>
+                </select>
+                <div id="estado-usuario"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="contenedor">
+        <!-- Pantalla de acceso restringido -->
+        <div id="pantalla-bloqueo" class="pantalla-bloqueo oculto">
+            <i class="fa-solid fa-lock"></i>
+            <h3>ACCESO RESTRINGIDO A LA RED</h3>
+            <p id="mensaje-bloqueo">// Identificate para desbloquear los enlaces y comentarios.</p>
+            <button class="boton boton-solido" onclick="abrirModalAuth()">
+                <i class="fa-solid fa-right-to-bracket"></i> ACCEDER / REGISTRARSE
+            </button>
+        </div>
+
+        <!-- Contenido protegido -->
+        <div id="contenido-protegido" class="oculto">
+            <div class="campo">
+                <input type="text" id="buscador" class="entrada" placeholder="BUSCAR ENLACES O RECURSOS..." oninput="filtrarRecursos()">
+            </div>
+            <div id="filtros-categorias" class="grupo-botones" style="margin-bottom: 24px;"></div>
+
+            <div id="rejilla-enlaces" class="rejilla rejilla-3"></div>
+
+            <div style="text-align:center; margin: 30px 0;">
+                <button class="boton boton-pequeno" onclick="abrirModalSolicitud()">
+                    <i class="fa-solid fa-paper-plane"></i> SOLICITAR AGREGAR ENLACE
+                </button>
+            </div>
+
+            <section class="seccion" style="margin-top: 48px;">
+                <div class="seccion-cabecera">
+                    <h2 class="seccion-titulo"><i class="fa-solid fa-comments"></i> Comentarios y sugerencias</h2>
+                    <button class="boton boton-pequeno" onclick="abrirModalComentario()">
+                        <i class="fa-solid fa-plus"></i> Agregar comentario
+                    </button>
+                </div>
+                <div id="lista-comentarios" class="rejilla rejilla-3"></div>
+            </section>
+        </div>
+    </main>
+
+    <footer style="border-top:1px solid var(--borde); padding:24px 20px; margin-top:40px; text-align:center; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--texto-mudo);">
+        <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
+            <a href="/terminos.html" style="color:var(--cian); text-decoration:none;">Terminos de Servicio</a>
+            <a href="/privacidad.html" style="color:var(--cian); text-decoration:none;">Politica de Privacidad</a>
+            <a href="/dmca.html" style="color:var(--cian); text-decoration:none;">DMCA / Aviso Legal</a>
+        </div>
+        <p> Cyber Nexus. Todos los derechos reservados. El contenido se proporciona por solicitud de usuarios.</p>
+    </footer>
+
+    <!-- MODAL DE AUTENTICACION -->
+    <div id="modal-auth" class="modal-fondo oculto">
+        <div class="modal">
+            <div class="pestanas">
+                <button id="pestana-login" class="pestana activa" onclick="cambiarPestana('login')">INICIAR SESION</button>
+                <button id="pestana-registro" class="pestana" onclick="cambiarPestana('registro')">REGISTRARSE</button>
+            </div>
+
+            <!-- Alerta de baneo con motivo legible -->
+            <div id="alerta-baneo" class="alerta alerta-error oculto" style="margin-bottom: 16px;">
+                <i class="fa-solid fa-ban"></i>
+                <div style="flex: 1;">
+                    <div class="alerta-titulo">CUENTA Y DISPOSITIVO BANEADOS DE FORMA PERMANENTE</div>
+                    <div>Has sido bloqueado de esta plataforma.</div>
+                    <div id="motivo-baneo-texto" class="alerta-motivo">Motivo: No especificado.</div>
+                </div>
+            </div>
+
+            <!-- Alerta de expulsion con motivo legible -->
+            <div id="alerta-expulsion" class="alerta alerta-advertencia oculto" style="margin-bottom: 16px;">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <div style="flex: 1;">
+                    <div class="alerta-titulo">SESION CERRADA POR LA ADMINISTRACION</div>
+                    <div>Has sido expulsado del sitio. Puedes volver a iniciar sesion.</div>
+                    <div id="motivo-expulsion-texto" class="alerta-motivo">Motivo: No especificado.</div>
+                </div>
+            </div>
+
+            <form id="formulario-login" onsubmit="ejecutarLogin(event)">
+                <div class="campo">
+                    <label class="etiqueta" for="login-nombre">Nombre de usuario</label>
+                    <input type="text" id="login-nombre" class="entrada" placeholder="NOMBRE DE USUARIO" required>
+                </div>
+                <div class="campo">
+                    <label class="etiqueta" for="login-clave">Clave</label>
+                    <input type="password" id="login-clave" class="entrada" placeholder="CLAVE" required>
+                </div>
+                <button type="submit" class="boton boton-solido boton-bloque">ACCEDER</button>
+            </form>
+
+            <form id="formulario-registro" class="oculto" onsubmit="ejecutarRegistro(event)">
+                <div class="campo">
+                    <label class="etiqueta" for="reg-nombre">Nombre de usuario</label>
+                    <input type="text" id="reg-nombre" class="entrada" placeholder="NOMBRE DE USUARIO" required>
+                </div>
+                <div class="campo">
+                    <label class="etiqueta" for="reg-clave">Clave</label>
+                    <input type="password" id="reg-clave" class="entrada" placeholder="CLAVE" required>
+                </div>
+                <div class="campo">
+                    <label class="etiqueta" for="reg-pin">PIN de registro</label>
+                    <input type="password" id="reg-pin" class="entrada entrada-magenta" placeholder="PIN DE REGISTRO" required>
+                </div>
+                <button type="submit" class="boton boton-solido-magenta boton-bloque">CREAR CUENTA</button>
+            </form>
+
+            <div id="error-auth" class="alerta alerta-error oculto" style="margin-top: 14px;">
+                <i class="fa-solid fa-circle-exclamation"></i><span id="error-auth-texto"></span>
+            </div>
+
+            <div class="modal-acciones">
+                <button class="boton boton-neutro" onclick="cerrarModalAuth()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE COMENTARIO -->
+    <!-- Advertencia de contenido sensible -->
+    <div id="modal-sensible" class="modal-fondo oculto">
+        <div class="modal" style="max-width:480px; border-color: var(--magenta);">
+            <h3 class="modal-titulo acento-magenta"><i class="fa-solid fa-triangle-exclamation"></i> CONTENIDO SENSIBLE</h3>
+            <p class="texto-tenue" style="font-size:14px; line-height:1.6;">
+                La categoria <strong id="sensible-nombre" class="acento-magenta"></strong> puede contener
+                <strong>imagenes fuertes o informacion contundente</strong> que puede resultar sensible
+                o repulsiva para algunas personas.
+            </p>
+            <p class="texto-tenue" style="font-size:14px;">¿Deseas continuar bajo tu propia responsabilidad?</p>
+            <div class="modal-acciones">
+                <button class="boton boton-magenta" onclick="confirmarSensible()"><i class="fa-solid fa-eye"></i> VER CONTENIDO</button>
+                <button class="boton boton-neutro" onclick="cerrarAvisoSensible()">VOLVER</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-comentario" class="modal-fondo oculto">
+        <div class="modal">
+            <h3 id="titulo-modal-comentario" class="modal-titulo">AGREGAR COMENTARIO / SUGERENCIA</h3>
+            <input type="hidden" id="comentario-id" value="">
+            <textarea id="comentario-texto" class="area-texto" rows="4" placeholder="Escribe tu sugerencia o comentario..."></textarea>
+            <div class="modal-acciones">
+                <button class="boton boton-solido" onclick="guardarComentario()">GUARDAR</button>
+                <button class="boton boton-neutro" onclick="cerrarModalComentario()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE SOLICITUD DE ENLACE -->
+    <div id="modal-solicitud" class="modal-fondo oculto">
+        <div class="modal">
+            <h3 class="modal-titulo"><i class="fa-solid fa-paper-plane"></i> SOLICITAR ENLACE</h3>
+            <div class="campo">
+                <label class="etiqueta" for="solicitud-titulo">Titulo del recurso</label>
+                <input type="text" id="solicitud-titulo" class="entrada" placeholder="Nombre del enlace" required>
+            </div>
+            <div class="campo">
+                <label class="etiqueta" for="solicitud-url">URL</label>
+                <input type="url" id="solicitud-url" class="entrada" placeholder="https://..." required>
+            </div>
+            <div class="campo">
+                <label class="etiqueta" for="solicitud-descripcion">Descripcion (opcional)</label>
+                <textarea id="solicitud-descripcion" class="area-texto" rows="2" placeholder="Describe el recurso..."></textarea>
+            </div>
+            <div class="modal-acciones">
+                <button class="boton boton-solido" onclick="enviarSolicitud()">ENVIAR SOLICITUD</button>
+                <button class="boton boton-neutro" onclick="cerrarModalSolicitud()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE FOTO DE PERFIL -->
+    <div id="modal-perfil" class="modal-fondo oculto">
+        <div class="modal">
+            <h3 class="modal-titulo">FOTO DE PERFIL</h3>
+            <div class="flex-centro" style="gap: 14px; margin-bottom: 16px;">
+                <div id="perfil-vista-previa"></div>
+                <p class="texto-tenue" style="font-size: 13px;">Pega la URL de una imagen (https://...) o dejalo vacio para usar tu inicial.</p>
+            </div>
+            <div class="campo">
+                <label class="etiqueta" for="perfil-url">URL de la imagen</label>
+                <input type="url" id="perfil-url" class="entrada" placeholder="https://ejemplo.com/foto.jpg" oninput="vistaPreviaPerfil()">
+            </div>
+            <div id="seccion-patreon" class="oculto" style="border-top:1px dashed var(--borde); padding-top:14px; margin-top:6px;">
+                <label class="etiqueta"><i class="fa-brands fa-patreon"></i> Suscripcion Patreon</label>
+                <p id="patreon-estado" class="texto-tenue" style="font-size:13px; margin-bottom:10px;"></p>
+                <div id="patreon-acciones" class="grupo-botones"></div>
+            </div>
+            <div class="modal-acciones">
+                <button class="boton boton-solido" onclick="guardarFotoPerfil()">GUARDAR</button>
+                <button class="boton boton-neutro" onclick="cerrarModalPerfil()">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
+    <audio id="reproductor-musica" loop preload="auto"></audio>
+    <script src="/js/i18n.js"></script>
+    <script src="/js/portal.js"></script>
+</body>
+</html>
