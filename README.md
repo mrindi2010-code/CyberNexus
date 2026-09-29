@@ -257,6 +257,17 @@ GITHUB_TOKEN=
 
 ---
 
+## Monetización con Anuncios
+
+Cyber Nexus incluye un sistema de anuncios simple que funciona con cualquier red de anuncios (Adsterra, PropellerAds, PopAds, etc.). Solo necesitas pegar tu **Smart Link** y opcionalmente un **banner**.
+
+> **Ver `GUIA_ADSTERRA.md`** para una guía paso a paso completa.
+
+**Como funciona:**
+- Los visitantes sin suscripción ven un banner arriba del sitio y un direct link antes de cada recurso.
+- Los usuarios con cualquier plan de Patreon activo **no ven anuncios**.
+- Los clics se registran automáticamente en la gráfica de estadísticas.
+
 ## Características
 
 - **Panel de Administración en tiempo real** con SSE (Server-Sent Events)
@@ -270,6 +281,7 @@ GITHUB_TOKEN=
 - **Música de fondo personalizable** configurable desde el admin
 - **Importación / Exportación** de datos completos o parciales (JSON + ZIP)
 - **Páginas legales profesionales** (Términos, Privacidad, DMCA) con descarga en Markdown
+- **Sistema de anuncios configurable** (banner + direct link) compatible con Adsterra, PropellerAds, etc.
 - **Diseño cyberpunk** con fuente Share Tech Mono, colores cyan/magenta, efectos CRT y glow
 
 ---
