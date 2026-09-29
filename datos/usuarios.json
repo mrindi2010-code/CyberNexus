@@ -122,8 +122,8 @@
   {
     "nombre": "MrIndi",
     "clave": "scrypt:11ba3bdd486f2d06ad96deb6cabb81ca:5a4d3c6f10939e88689bdd9631e16c2c716dd5f50f3068e98c80755e10d254451219789b06d2ac073879b3f423fcafdcb588e32247d92b7c0b09e2ca5827f20e",
-    "token": "b62a7352b2f7f67978c07dfe212f4348",
-    "dispositivoId": "DEV-dgldx1150fmun0be94",
+    "token": "27aa32620f878bee0f7a7591f18c23ad",
+    "dispositivoId": "DEV-qsghzt0hs9muj8yffo",
     "baneado": false,
     "motivoBaneo": "",
     "motivoExpulsion": "",
@@ -137,6 +137,6 @@
     "fotoPerfil": "",
     "creadoEn": "2026-09-29T07:45:00.229Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-29T21:54:30.546Z"
+    "ultimaActividad": "2026-09-29T23:09:36.130Z"
   }
 ]
