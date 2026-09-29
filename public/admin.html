@@ -69,14 +69,11 @@
 
         <main class="contenedor">
 
-            <!-- ESTADISTICAS Y GRAFICA DE GANANCIAS -->
+            <!-- ESTADISTICAS Y GRAFICA DE CLICS -->
             <section class="seccion">
                 <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-chart-line"></i> Estadisticas y ganancias Monetag</h2>
+                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-chart-line"></i> Estadisticas y clics</h2>
                     <div class="grupo-botones" style="border:none;padding:0;">
-                        <a class="boton boton-pequeno boton-neutro" href="https://monetag.com/" target="_blank" rel="noopener">
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i> PANEL MONETAG
-                        </a>
                         <button class="boton boton-pequeno boton-neutro" onclick="cargarEstadisticas(true)">
                             <i class="fa-solid fa-rotate"></i> ACTUALIZAR
                         </button>
@@ -94,7 +91,7 @@
                 <div class="grafica-contenedor">
                     <canvas id="grafica-ganancias"></canvas>
                 </div>
-                <p id="nota-monetag" class="texto-mudo texto-mono" style="font-size: 11px; margin-top: 10px;"></p>
+                <p id="nota-ads" class="texto-mudo texto-mono" style="font-size: 11px; margin-top: 10px;"></p>
             </section>
 
             <!-- CONFIGURACION: MUSICA + MODO -->
@@ -108,6 +105,22 @@
                     </div>
                 </div>
                 <div id="resumen-config" class="resumen-rejilla"></div>
+            </section>
+
+            <!-- ANUNCIOS CONFIGURABLES -->
+            <section class="seccion">
+                <div class="seccion-cabecera">
+                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-bullhorn"></i> Anuncios</h2>
+                    <div class="grupo-botones">
+                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalAnuncios()">
+                            <i class="fa-solid fa-gear"></i> CONFIGURAR
+                        </button>
+                    </div>
+                </div>
+                <p class="texto-mudo texto-mono" style="font-size:11px; margin-bottom:14px;">
+                    // Configura un banner superior y un direct link. Los usuarios con Patreon activo no veran los anuncios. Puedes usar Adsterra, PropellerAds, PopAds o cualquier red de anuncios.
+                </p>
+                <div id="resumen-anuncios" class="resumen-rejilla"></div>
             </section>
 
             <!-- TIERS DE PATREON -->
@@ -381,6 +394,38 @@
         </div>
     </div>
 
+    <!-- MODAL ANUNCIOS -->
+    <div id="modal-anuncios" class="modal-fondo oculto">
+        <div class="modal">
+            <h3 class="modal-titulo"><i class="fa-solid fa-bullhorn"></i> CONFIGURAR ANUNCIOS</h3>
+            <p class="texto-mudo texto-mono" style="font-size:11px; margin-bottom:12px;">
+                // Los usuarios con Patreon activo no veran estos anuncios.
+            </p>
+            <div class="campo">
+                <label class="etiqueta" for="ads-banner-url">URL del banner (imagen)</label>
+                <input type="url" id="ads-banner-url" class="entrada" placeholder="https://...banner.jpg">
+                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
+                    // Tamano recomendado: 728x90 px. Se muestra arriba del sitio.
+                </p>
+            </div>
+            <div class="campo">
+                <label class="etiqueta" for="ads-banner-link">Link de destino del banner</label>
+                <input type="url" id="ads-banner-link" class="entrada" placeholder="https://...">
+            </div>
+            <div class="campo">
+                <label class="etiqueta" for="ads-direct-link">Direct Link (abre en nueva pestana)</label>
+                <input type="url" id="ads-direct-link" class="entrada" placeholder="https://...">
+                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
+                    // Se abre antes de ir al recurso. Usa el link directo de tu red de anuncios.
+                </p>
+            </div>
+            <div class="modal-acciones">
+                <button class="boton boton-solido" onclick="guardarAnuncios()">GUARDAR</button>
+                <button class="boton boton-neutro" onclick="cerrarModal('modal-anuncios')">CANCELAR</button>
+            </div>
+        </div>
+    </div>
+
     <!-- MODAL CLOUD VM -->
     <div id="modal-cloudvm" class="modal-fondo oculto">
         <div class="modal">
@@ -448,7 +493,6 @@
         </div>
     </div>
 
-    <script src="/js/i18n.js"></script>
     <script src="/js/admin.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
    Espanol ASCII, sin caracteres especiales
    ============================================================ */
 
-// Configuracion inyectada por el servidor (Monetag, musica, etc.)
+// Configuracion inyectada por el servidor (anuncios, musica, etc.)
 const CONFIG_CLIENTE = window.NEXUS_CONFIG || {};
 
 // ---------- Estado global ----------
@@ -140,7 +140,7 @@ async function comprobarSesion() {
             desbloquearContenido();
             iniciarLatidos();
             iniciarRefrescoComentarios();
-            cargarAnunciosPush();
+            mostrarBannerSuperior();
             if (listaEnlaces.length === 0) {
                 cargarContenido();
                 cargarComentarios();
@@ -164,7 +164,7 @@ async function comprobarSesion() {
             bloquearContenido(token
                 ? 'Sesion expirada. Vuelve a iniciar sesion.'
                 : 'Inicia sesion o registrate para acceder al contenido.');
-            cargarAnunciosPush();
+            mostrarBannerSuperior();
         }
     } catch (e) {
         dibujarInvitado();
@@ -209,20 +209,12 @@ function dibujarUsuario(datos) {
     const insigniaSuscriptor = datos.sinAnunciosEfectivo || tierEf >= 1
         ? '<span class="insignia insignia-amarilla" title="Sin anuncios activo"><i class="fa-solid fa-star"></i> SIN ADS</span>'
         : '';
-    // Aplicar idioma del usuario
-    if (datos.idioma && I18N[datos.idioma]) {
-        cambiarIdioma(datos.idioma);
-    }
     document.getElementById('estado-usuario').innerHTML = `
         <div class="ficha-usuario">
             ${htmlAvatar(datos.nombre, datos.fotoPerfil)}
             <span class="punto-estado"></span>
             <span class="ficha-usuario-nombre">@${escaparHtml(datos.nombre)}${insigniaTier}</span>
             ${insigniaSuscriptor}
-            <select class="entrada" style="width:auto;min-width:50px;font-size:11px;margin-left:6px;" onchange="cambiarIdiomaUsuario(this.value)" title="Idioma">
-                <option value="es" ${(datos.idioma||'es')==='es'?'selected':''}>ES</option>
-                <option value="en" ${(datos.idioma||'es')==='en'?'selected':''}>EN</option>
-            </select>
             <button class="boton boton-pequeno boton-neutro" title="Cambiar foto de perfil" onclick="abrirModalPerfil()">
                 <i class="fa-solid fa-image"></i>
             </button>
@@ -230,19 +222,6 @@ function dibujarUsuario(datos) {
                 <i class="fa-solid fa-right-from-bracket"></i>
             </button>
         </div>`;
-}
-
-async function cambiarIdiomaUsuario(lang) {
-    cambiarIdioma(lang);
-    try {
-        const res = await fetch('/api/perfil/idioma', {
-            method: 'POST',
-            headers: cabecerasSesion({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ idioma: lang })
-        });
-        const d = await res.json();
-        if (!res.ok) console.error(d.error || 'Error al guardar idioma');
-    } catch (e) { console.error(e); }
 }
 
 function bloquearContenido(mensaje) {
@@ -634,35 +613,40 @@ function dibujarFiltros() {
     });
 }
 
-// Abre el Direct Link de Monetag (si esta configurado) y luego el recurso
-// Los suscriptores de Patreon (sinAnuncios) van directo al recurso, sin anuncios
-function abrirConMonetag(urlDestino) {
+// Abre el Direct Link configurado (si existe) y luego el recurso
+// Los suscriptores de Patreon (sinAnuncios) van directo al recurso
+function abrirConDirectLink(urlDestino) {
     if (sesionActual && sesionActual.sinAnuncios) {
         window.location.href = urlDestino;
         return;
     }
-    const directLink = CONFIG_CLIENTE.monetagDirectLink;
+    const directLink = CONFIG_CLIENTE.adsDirectLink;
     fetch('/api/clic', { method: 'POST' }).catch(() => {});
     if (directLink) window.open(directLink, '_blank');
     window.location.href = urlDestino;
 }
 
-// Carga los anuncios push de Monetag solo para visitantes SIN suscripcion
-function cargarAnunciosPush() {
-    if (window._pushCargado) return;
-    if (!CONFIG_CLIENTE.pushActivado || !CONFIG_CLIENTE.pushScriptHtml) return;
+// Muestra el banner de anuncios superior solo para visitantes SIN suscripcion
+function mostrarBannerSuperior() {
+    const bannerUrl = CONFIG_CLIENTE.adsBannerUrl;
+    const bannerLink = CONFIG_CLIENTE.adsBannerLink;
+    if (!bannerUrl || !bannerLink) return;
+    // No mostrar si el usuario tiene Patreon activo o sinAnuncios forzado
     if (sesionActual && sesionActual.sinAnuncios) return;
-    window._pushCargado = true;
-    const contenedor = document.createElement('div');
-    contenedor.innerHTML = CONFIG_CLIENTE.pushScriptHtml;
-    Array.from(contenedor.childNodes).forEach(nodo => {
-        if (nodo.tagName === 'SCRIPT') {
-            const script = document.createElement('script');
-            Array.from(nodo.attributes).forEach(attr => script.setAttribute(attr.name, attr.value));
-            if (nodo.textContent) script.textContent = nodo.textContent;
-            document.body.appendChild(script);
-        }
-    });
+
+    const bannerExistente = document.getElementById('banner-superior-ads');
+    if (bannerExistente) bannerExistente.remove();
+
+    const banner = document.createElement('div');
+    banner.id = 'banner-superior-ads';
+    banner.style.cssText = 'width:100%;text-align:center;background:#0a0a12;border-bottom:1px solid #252538;padding:8px 0;position:relative;z-index:1000;';
+    banner.innerHTML = `
+        <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;">
+            <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="max-width:728px;width:95%;height:auto;border-radius:4px;" onerror="this.parentElement.parentElement.style.display='none'">
+        </a>
+        <button onclick="document.getElementById('banner-superior-ads').style.display='none'" style="position:absolute;top:4px;right:8px;background:none;border:none;color:#555;cursor:pointer;font-size:12px;">X</button>
+    `;
+    document.body.insertBefore(banner, document.body.firstChild);
 }
 
 function filtrarRecursos() {
@@ -740,7 +724,7 @@ function filtrarRecursos() {
             </div>
             <h3 class="tarjeta-titulo">${escaparHtml(enlace.titulo)}</h3>
             <p class="tarjeta-texto">${escaparHtml(enlace.descripcion || 'Sin descripcion.')}</p>
-            <button class="boton boton-bloque" style="border-color:${color};color:${color};" onclick="abrirConMonetag('${escaparHtml(enlace.url)}')">
+            <button class="boton boton-bloque" style="border-color:${color};color:${color};" onclick="abrirConDirectLink('${escaparHtml(enlace.url)}')">
                 ABRIR ENLACE <i class="fa-solid fa-arrow-up-right-from-square"></i>
             </button>`;
         rejilla.appendChild(tarjeta);
@@ -857,9 +841,6 @@ async function enviarSolicitud() {
 //  ARRANQUE
 // ============================================================
 window.addEventListener('DOMContentLoaded', () => {
-    // Inicializar selector de idioma
-    const sel = document.getElementById('selector-idioma');
-    if (sel) sel.value = idiomaActual;
     aplicarEstadoCRT();
     aplicarEstadoMusica();
     dibujarBotonPatreon();

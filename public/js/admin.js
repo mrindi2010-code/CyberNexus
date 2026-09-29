@@ -116,10 +116,10 @@ async function cargarTodo() {
 }
 
 // ============================================================
-//  ESTADISTICAS Y GRAFICA DE GANANCIAS
+//  ESTADISTICAS Y GRAFICA DE CLICS
 // ============================================================
 let serieCompleta = null;   // serie completa desde el despliegue
-let monetagActual = null;
+let adsConfigurado = false;
 let rangoActual = 'semana';
 let temporizadorStats = null;
 
@@ -129,12 +129,12 @@ async function cargarEstadisticas(manual) {
         if (!res.ok) return;
         const datos = await res.json();
         serieCompleta = datos.serie;
-        monetagActual = datos.monetag;
+        adsConfigurado = datos.adsConfigurado;
         dibujarResumen(datos.resumen);
         dibujarGrafica();
-        dibujarNotaMonetag(datos.monetag);
+        dibujarNotaAds(datos.adsConfigurado);
         if (manual) {
-            const nota = document.getElementById('nota-monetag');
+            const nota = document.getElementById('nota-ads');
             if (nota) nota.innerText = '// Actualizado: ' + new Date().toLocaleTimeString();
         }
     } catch (e) {
@@ -195,7 +195,6 @@ function dibujarGrafica() {
     if (!serieCompleta) return;
 
     const { etiquetas, valores, tipo } = serieSegunRango();
-    const monetag = monetagActual;
 
     // Resumen del rango (total, maximo, promedio) sobre la grafica
     const totalRango = valores.reduce((a, b) => a + b, 0);
@@ -219,37 +218,25 @@ function dibujarGrafica() {
 
     // Tamaño adaptativo: muchos puntos = sin puntos visibles ni etiquetas densas
     const muchos = valores.length > 60;
-    const conjuntos = [{
-        label: tipo === 'hora' ? 'Clics por hora (hoy)' : 'Clics al Direct Link',
-        data: valores,
-        borderColor: '#00e5ff',
-        borderWidth: 2,
-        backgroundColor: degradado,
-        fill: true,
-        tension: 0.3,
-        pointRadius: muchos ? 0 : 3,
-        pointHoverRadius: 5,
-        pointBackgroundColor: '#00e5ff',
-        pointBorderColor: '#07070d'
-    }];
-
-    const hayMonetag = monetag && monetag.configurado && monetag.datos && Array.isArray(monetag.datos.dias) && Array.isArray(monetag.datos.ganancias);
-    if (hayMonetag) {
-        conjuntos.push({
-            label: 'Ganancias Monetag (USD)',
-            data: monetag.datos.ganancias,
-            borderColor: '#ff2d78',
-            backgroundColor: 'rgba(255, 45, 120, 0.12)',
-            fill: true,
-            tension: 0.3,
-            pointRadius: 2,
-            yAxisID: 'y1'
-        });
-    }
 
     graficaActual = new Chart(lienzo, {
         type: 'line',
-        data: { labels: etiquetas, datasets: conjuntos },
+        data: {
+            labels: etiquetas,
+            datasets: [{
+                label: tipo === 'hora' ? 'Clics por hora (hoy)' : 'Clics al Direct Link',
+                data: valores,
+                borderColor: '#00e5ff',
+                borderWidth: 2,
+                backgroundColor: degradado,
+                fill: true,
+                tension: 0.3,
+                pointRadius: muchos ? 0 : 3,
+                pointHoverRadius: 5,
+                pointBackgroundColor: '#00e5ff',
+                pointBorderColor: '#07070d'
+            }]
+        },
         options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -287,21 +274,19 @@ function dibujarGrafica() {
                     beginAtZero: true,
                     ticks: { color: '#00e5ff', precision: 0, font: { family: 'Share Tech Mono' } },
                     grid: { color: 'rgba(35,40,66,0.5)' }
-                },
-                y1: { display: hayMonetag, beginAtZero: true, position: 'right', ticks: { color: '#ff2d78' }, grid: { display: false } }
+                }
             }
         }
     });
 }
 
-function dibujarNotaMonetag(monetag) {
-    const nota = document.getElementById('nota-monetag');
-    if (!monetag || !monetag.configurado) {
-        nota.innerText = '// Ganancias reales: define MONETAG_API_TOKEN en las variables de entorno. La grafica muestra los clics reales al Direct Link.';
-    } else if (monetag.error) {
-        nota.innerText = '// Monetag: ' + monetag.error;
+function dibujarNotaAds(configurado) {
+    const nota = document.getElementById('nota-ads');
+    if (!nota) return;
+    if (!configurado) {
+        nota.innerText = '// Define el Direct Link o Banner en la seccion Anuncios para empezar a monetizar.';
     } else {
-        nota.innerText = '// Datos de Monetag cargados correctamente.';
+        nota.innerText = '// Anuncios configurados. Los clics se registran automaticamente en la grafica.';
     }
 }
 
@@ -945,6 +930,7 @@ function dibujarConfig() {
             </div>
         `;
     }
+    dibujarResumenAnuncios();
 }
 
 // ============================================================
@@ -1069,6 +1055,44 @@ async function guardarMusica() {
     });
     if (res.ok) { cerrarModal('modal-musica'); cargarConfig(); }
     else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
+}
+
+// ---------- Anuncios configurables ----------
+function prepararModalAnuncios() {
+    const ads = configuracionSistema.anuncios || { bannerUrl: '', bannerLink: '', directLink: '' };
+    document.getElementById('ads-banner-url').value = ads.bannerUrl || '';
+    document.getElementById('ads-banner-link').value = ads.bannerLink || '';
+    document.getElementById('ads-direct-link').value = ads.directLink || '';
+    document.getElementById('modal-anuncios').classList.remove('oculto');
+}
+
+async function guardarAnuncios() {
+    const bannerUrl = document.getElementById('ads-banner-url').value.trim();
+    const bannerLink = document.getElementById('ads-banner-link').value.trim();
+    const directLink = document.getElementById('ads-direct-link').value.trim();
+    const res = await fetch('/api/admin/configuracion', {
+        method: 'POST',
+        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ anuncios: { bannerUrl, bannerLink, directLink } })
+    });
+    if (res.ok) { cerrarModal('modal-anuncios'); cargarConfig(); }
+    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
+}
+
+function dibujarResumenAnuncios() {
+    const contenedor = document.getElementById('resumen-anuncios');
+    if (!contenedor) return;
+    const ads = configuracionSistema.anuncios || {};
+    const activos = [];
+    if (ads.bannerUrl && ads.bannerLink) activos.push('Banner superior');
+    if (ads.directLink) activos.push('Direct Link');
+    if (activos.length === 0) {
+        contenedor.innerHTML = `<div class="dato-indicador"><span class="dato-titulo">Sin anuncios configurados</span><span class="dato-valor acento-magenta">-</span></div>`;
+    } else {
+        contenedor.innerHTML = activos.map(a =>
+            `<div class="dato-indicador"><span class="dato-titulo">${a}</span><span class="dato-valor acento-cian">ACTIVO</span></div>`
+        ).join('');
+    }
 }
 
 // ============================================================

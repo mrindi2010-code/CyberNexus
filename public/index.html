@@ -31,10 +31,6 @@
                 <button id="boton-crt" class="boton boton-pequeno boton-magenta" onclick="alternarCRT()">
                     <i class="fa-solid fa-tv"></i><span id="texto-crt">CRT: ON</span>
                 </button>
-                <select id="selector-idioma" class="entrada" style="width:auto;min-width:60px;font-size:12px;" onchange="cambiarIdioma(this.value)">
-                    <option value="es">ES</option>
-                    <option value="en">EN</option>
-                </select>
                 <div id="estado-usuario"></div>
             </div>
         </div>
@@ -231,7 +227,6 @@
     </div>
 
     <audio id="reproductor-musica" loop preload="auto"></audio>
-    <script src="/js/i18n.js"></script>
     <script src="/js/portal.js"></script>
 </body>
 </html>

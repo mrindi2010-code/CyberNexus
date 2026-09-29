@@ -1,9 +1,8 @@
 {
-  "monetag": {
-    "directLink": "",
-    "metaTag": "",
-    "pushEnabled": false,
-    "pushScript": ""
+  "anuncios": {
+    "bannerUrl": "https://ejemplo.com/banner.jpg",
+    "bannerLink": "https://ejemplo.com",
+    "directLink": "https://directo.com"
   },
   "musica": {
     "url": "/musica/fondo.mp3",

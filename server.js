@@ -24,13 +24,11 @@ const ES_LOCAL = !ES_RENDER;
 const CONFIG = {
     adminUsuario: (process.env.ADMIN_USER || 'admin').trim(),
     adminClave: (process.env.ADMIN_PASS || process.env.ADMIN_PIN || 'admin123').trim(),
-    pinRegistro: (process.env.PORTAL_PIN || process.env.REGISTRATION_PIN || '123456').trim(),
-    monetagDirectLink: (process.env.MONETAG_DIRECT_LINK || '').trim(),
-    monetagMeta: (process.env.MONETAG_META || '').trim(),
-    monetagPushActivado: String(process.env.MONETAG_PUSH_ENABLED || 'false').toLowerCase() === 'true',
-    monetagPushScript: (process.env.MONETAG_PUSH_SCRIPT || '').trim(),
-    monetagApiToken: (process.env.MONETAG_API_TOKEN || '').trim(),
-    monetagApiUrl: (process.env.MONETAG_API_URL || '').trim(),
+    pinRegistro: (process.env.PIN_REGISTRO || process.env.PORTAL_PIN || process.env.REGISTRATION_PIN || '123456').trim(),
+    // Anuncios configurables (reemplaza a Monetag)
+    adsBannerUrl: (process.env.ADS_BANNER_URL || '').trim(),
+    adsBannerLink: (process.env.ADS_BANNER_LINK || '').trim(),
+    adsDirectLink: (process.env.ADS_DIRECT_LINK || '').trim(),
     patreonUrl: (process.env.PATREON_URL || '').trim(),
     patreonClientId: (process.env.PATREON_CLIENT_ID || '').trim(),
     patreonClientSecret: (process.env.PATREON_CLIENT_SECRET || '').trim(),
@@ -178,7 +176,6 @@ function normalizarUsuario(u) {
         patreonRefreshToken: u.patreonRefreshToken || '',
         patreonVerificadoEn: u.patreonVerificadoEn || null,
         fotoPerfil: u.fotoPerfil || u.avatar || '',
-        idioma: ['es','en'].includes(u.idioma) ? u.idioma : 'es',
         creadoEn: u.creadoEn || u.createdAt || new Date().toISOString(),
         ultimaExpulsion: u.ultimaExpulsion || u.lastKickAt || null,
         ultimaActividad: u.ultimaActividad || null
@@ -291,10 +288,10 @@ function inicializarDB() {
         escribirDB('estadisticas', { clicsPorDia: {}, clicsPorHora: {}, clicsTotales: 0, desplegadoEn: new Date().toISOString() });
     }
 
-    // Configuracion (patreon tiers, musica, monetag)
+    // Configuracion (patreon tiers, musica, anuncios)
     if (!fs.existsSync(rutasDB.configuracion)) {
         escribirDB('configuracion', {
-            monetag: { directLink: '', metaTag: '', pushEnabled: false, pushScript: '' },
+            anuncios: { bannerUrl: '', bannerLink: '', directLink: '' },
             musica: { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 },
             patreonTierConfig: {},
             nombreSitio: 'Cyber Nexus',
@@ -746,16 +743,14 @@ app.post(['/api/admin/eliminar-comentario', '/api/admin/deleteComment'], requier
     res.json({ exito: true, success: true });
 });
 
-// ---------- ESTADISTICAS Y GRAFICA DE GANANCIAS (MONETAG) ----------
-// Registra los clics reales al Direct Link y, si hay token de API,
-// intenta consultar las ganancias directamente a Monetag.
+// ---------- ESTADISTICAS DEL PORTAL ----------
 app.get('/api/admin/estadisticas', requiereAdmin, async (req, res) => {
     const estadisticas = leerDB('estadisticas');
     const usuarios = leerDB('usuarios');
     const contenido = leerDB('contenido');
     const comentarios = leerDB('comentarios');
 
-    // Serie completa: todos los dias desde el despliegue (el cliente filtra por rango)
+    // Serie completa: todos los dias desde el despliegue
     const clicsPorDia = estadisticas.clicsPorDia || {};
     const clicsPorHora = estadisticas.clicsPorHora || {};
     const fechas = Object.keys(clicsPorDia).sort();
@@ -769,7 +764,7 @@ app.get('/api/admin/estadisticas', requiereAdmin, async (req, res) => {
         serieDias.push(fecha);
         serieClics.push(clicsPorDia[fecha] || 0);
     }
-    // Serie por hora de hoy (para la vista "HOY")
+    // Serie por hora de hoy
     const serieHoras = [];
     const serieClicsHora = [];
     for (let h = 0; h < 24; h++) {
@@ -778,7 +773,7 @@ app.get('/api/admin/estadisticas', requiereAdmin, async (req, res) => {
         serieClicsHora.push(clicsPorHora[clave] || 0);
     }
 
-    // En linea = mismo criterio que la lista de usuarios: token + latido en los ultimos 10s
+    // En linea: token + latido en los ultimos 10s
     const ahoraMs = Date.now();
     const resumen = {
         usuariosTotales: usuarios.length,
@@ -790,31 +785,12 @@ app.get('/api/admin/estadisticas', requiereAdmin, async (req, res) => {
         clicsTotales: estadisticas.clicsTotales || 0
     };
 
-    // Ganancias remotas de Monetag (opcional, requiere MONETAG_API_TOKEN)
-    let monetag = { configurado: false, mensaje: 'Define MONETAG_API_TOKEN en las variables de entorno para ver las ganancias reales.' };
-    if (CONFIG.monetagApiToken) {
-        try {
-            const hoy = new Date().toISOString().slice(0, 10);
-            const hace30 = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
-            const urlBase = CONFIG.monetagApiUrl || 'https://api.monetag.com/v1/stats';
-            const separador = urlBase.includes('?') ? '&' : '?';
-            const url = `${urlBase}${separador}api_token=${encodeURIComponent(CONFIG.monetagApiToken)}&start_date=${hace30}&end_date=${hoy}`;
-            const controlador = new AbortController();
-            const temporizador = setTimeout(() => controlador.abort(), 8000);
-            const respuesta = await fetch(url, { signal: controlador.signal });
-            clearTimeout(temporizador);
-            if (respuesta.ok) {
-                const datos = await respuesta.json();
-                monetag = { configurado: true, datos };
-            } else {
-                monetag = { configurado: true, error: `Monetag respondio con estado ${respuesta.status}.` };
-            }
-        } catch (e) {
-            monetag = { configurado: true, error: 'No se pudo conectar con la API de Monetag: ' + e.message };
-        }
-    }
+    // Estado de anuncios configurados
+    const configuracion = leerDB('configuracion');
+    const ads = configuracion.anuncios || {};
+    const adsConfigurado = !!(ads.bannerUrl || ads.directLink);
 
-    res.json({ exito: true, resumen, serie: { dias: serieDias, clics: serieClics, horas: serieHoras, clicsHora: serieClicsHora }, desplegadoEn, monetag });
+    res.json({ exito: true, resumen, serie: { dias: serieDias, clics: serieClics, horas: serieHoras, clicsHora: serieClicsHora }, desplegadoEn, adsConfigurado });
 });
 
 // ============================================================
@@ -1044,7 +1020,6 @@ app.post('/api/auth/login', verificarBanDispositivo, (req, res) => {
         sinAnuncios: sinAdsEf,
         sinAnunciosEfectivo: sinAdsEf,
         sinAnunciosForzado: Boolean(usuario.sinAnunciosForzado),
-        idioma: usuario.idioma || 'es',
         nivelPatreon: usuario.nivelPatreon || 0,
         patreonActivo: (usuario.nivelPatreon || 0) > 0
     });
@@ -1134,7 +1109,6 @@ app.get(['/api/sesion/verificar', '/api/session/check'], verificarBanDispositivo
         sinAnuncios: sinAdsEf,
         sinAnunciosEfectivo: sinAdsEf,
         sinAnunciosForzado: Boolean(usuario.sinAnunciosForzado),
-        idioma: usuario.idioma || 'es',
         patreonVinculado: Boolean(usuario.patreonId) && (usuario.nivelPatreon || 0) > 0,
         patreonActivo: (usuario.nivelPatreon || 0) > 0,
         nivelPatreon: usuario.nivelPatreon || 0
@@ -1155,19 +1129,6 @@ app.post('/api/perfil/foto', verificarBanDispositivo, (req, res) => {
     usuario.fotoPerfil = fotoPerfil;
     escribirDB('usuarios', usuarios);
     res.json({ exito: true, success: true, fotoPerfil });
-});
-
-// Cambiar idioma preferido del usuario
-app.post('/api/perfil/idioma', verificarBanDispositivo, (req, res) => {
-    const token = req.headers['x-user-token'];
-    const idioma = String(req.body.idioma || 'es');
-    if (!['es','en'].includes(idioma)) return res.status(400).json({ error: 'Idioma no soportado.' });
-    const usuarios = leerDB('usuarios');
-    const usuario = usuarios.find(u => u.token && u.token === token);
-    if (!usuario || usuario.baneado) return res.status(403).json({ error: 'No autorizado.' });
-    usuario.idioma = idioma;
-    escribirDB('usuarios', usuarios);
-    res.json({ exito: true, idioma });
 });
 
 // Utilidad: detectar si el request viene del admin
@@ -1292,7 +1253,7 @@ app.put(['/api/comentarios/editar', '/api/feedback/user-edit'], verificarBanDisp
     res.json({ exito: true, success: true });
 });
 
-// Registro de clics al Direct Link de Monetag (alimenta la grafica del admin)
+// Registro de clics (alimenta la grafica del admin)
 app.post('/api/clic', (req, res) => {
     const estadisticas = leerDB('estadisticas');
     const ahora = new Date();
@@ -1557,12 +1518,11 @@ app.post('/api/admin/configuracion', requiereAdmin, (req, res) => {
             volumen: Math.min(1, Math.max(0, Number(req.body.musica.volumen !== undefined ? req.body.musica.volumen : (configuracion.musica?.volumen || 0.5))))
         };
     }
-    if (req.body.monetag) {
-        configuracion.monetag = {
-            directLink: String(req.body.monetag.directLink || configuracion.monetag?.directLink || '').trim(),
-            metaTag: String(req.body.monetag.metaTag || configuracion.monetag?.metaTag || '').trim(),
-            pushEnabled: Boolean(req.body.monetag.pushEnabled !== undefined ? req.body.monetag.pushEnabled : (configuracion.monetag?.pushEnabled || false)),
-            pushScript: String(req.body.monetag.pushScript || configuracion.monetag?.pushScript || '').trim()
+    if (req.body.anuncios) {
+        configuracion.anuncios = {
+            bannerUrl: String(req.body.anuncios.bannerUrl || configuracion.anuncios?.bannerUrl || '').trim(),
+            bannerLink: String(req.body.anuncios.bannerLink || configuracion.anuncios?.bannerLink || '').trim(),
+            directLink: String(req.body.anuncios.directLink || configuracion.anuncios?.directLink || '').trim()
         };
     }
     escribirDB('configuracion', configuracion);
@@ -1572,14 +1532,16 @@ app.post('/api/admin/configuracion', requiereAdmin, (req, res) => {
 
 app.get('/api/contenido/configuracion', (req, res) => {
     const configuracion = leerDB('configuracion');
+    const anuncios = configuracion.anuncios || {};
     res.json({
         nombreSitio: configuracion.nombreSitio || 'Cyber Nexus',
         descripcionSitio: configuracion.descripcionSitio || 'Portal de recursos',
         patreonTiers: configuracion.patreonTierConfig || {},
         musica: configuracion.musica || { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 },
-        monetag: {
-            directLink: configuracion.monetag?.directLink || '',
-            metaTag: configuracion.monetag?.metaTag || ''
+        anuncios: {
+            bannerUrl: anuncios.bannerUrl || '',
+            bannerLink: anuncios.bannerLink || '',
+            directLink: anuncios.directLink || ''
         }
     });
 });
@@ -1658,19 +1620,17 @@ app.get('/terminos', (req, res) => enviarVista(res, 'terminos.html'));
 app.get('/dmca', (req, res) => enviarVista(res, 'dmca.html'));
 
 // ============================================================
-//  ENTREGA DE VISTAS (con inyeccion de configuracion Monetag)
+//  ENTREGA DE VISTAS (con inyeccion de configuracion)
 // ============================================================
 function inyectarConfiguracion(html) {
-    const metaMonetag = CONFIG.monetagMeta ? `<meta name="monetag" content="${CONFIG.monetagMeta}">` : '';
     const configuracion = leerDB('configuracion');
     const musica = configuracion.musica || { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 };
-    // El script push se entrega al cliente dentro de la config (no en el HTML)
-    // para que los suscriptores sin anuncios nunca lo carguen
+    const anuncios = configuracion.anuncios || {};
     const configCliente = `<script>(function(){
         window.NEXUS_CONFIG = ${JSON.stringify({
-            monetagDirectLink: CONFIG.monetagDirectLink,
-            pushActivado: CONFIG.monetagPushActivado,
-            pushScriptHtml: CONFIG.monetagPushActivado ? CONFIG.monetagPushScript : '',
+            adsBannerUrl: anuncios.bannerUrl || '',
+            adsBannerLink: anuncios.bannerLink || '',
+            adsDirectLink: anuncios.directLink || '',
             patreonUrl: CONFIG.patreonUrl,
             patreonOAuth: PATREON_OAUTH_ACTIVO,
             rutaMusica: musica.url || '/musica/fondo.mp3',
@@ -1680,7 +1640,7 @@ function inyectarConfiguracion(html) {
         window.ES_LOCAL = ${JSON.stringify(ES_LOCAL)};
         window.ES_RENDER = ${JSON.stringify(ES_RENDER)};
     })();</script>`;
-    return html.replace('<!-- NEXUS_INYECCION -->', `${metaMonetag}\n${configCliente}`);
+    return html.replace('<!-- NEXUS_INYECCION -->', configCliente);
 }
 
 function enviarVista(res, archivo) {

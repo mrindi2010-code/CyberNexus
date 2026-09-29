@@ -182,33 +182,77 @@ Render detectará el `push` y re-deployará automaticamente.
 
 El servidor lee estas variables de entorno. En local puedes crear un archivo `.env` (copia `.env.example`). En Render las configuras en el dashboard.
 
+> **Nota sobre el PIN:** El servidor busca el PIN en este orden: `PIN_REGISTRO` → `PORTAL_PIN` → `REGISTRATION_PIN`. Usa `PIN_REGISTRO` en Render para que coincida con tu configuración actual.
+
+#### Admin y Seguridad
+
 | Variable | Requerida | Default | Descripción |
 |----------|-----------|---------|-------------|
 | `ADMIN_USER` | No | `admin` | Usuario del panel admin |
-| `ADMIN_PASS` | No | `admin123` | Clave del panel admin |
-| `PIN_REGISTRO` | No | `123456` | PIN para registro de usuarios |
+| `ADMIN_PASS` | No | `admin123` | Clave del panel admin (tambien acepta `ADMIN_PIN`) |
+| `PIN_REGISTRO` | No | `123456` | PIN para registro de usuarios (tambien `PORTAL_PIN` o `REGISTRATION_PIN`) |
+
+#### Servidor
+
+| Variable | Requerida | Default | Descripción |
+|----------|-----------|---------|-------------|
 | `PORT` | No | `3000` | Puerto del servidor |
-| `PATREON_CLIENT_ID` | No | - | Client ID de Patreon OAuth |
-| `PATREON_CLIENT_SECRET` | No | - | Client Secret de Patreon |
-| `PATREON_CREATOR_ACCESS_TOKEN` | No | - | Token de acceso del creador |
-| `MONETAG_DIRECT_LINK` | No | - | Link directo de Monetag |
-| `MONETAG_PUSH_ENABLED` | No | `false` | Activar push ads de Monetag |
+| `NODE_ENV` | No | - | `production` para desactivar logs de debug |
+| `PUBLIC_URL` | No | - | URL pública del sitio (sin slash final) |
+
+#### Patreon (Opcional)
+
+| Variable | Requerida | Descripción |
+|----------|-----------|-------------|
+| `PATREON_URL` | No | URL de tu página de Patreon |
+| `PATREON_CLIENT_ID` | No | Client ID de tu app de Patreon OAuth |
+| `PATREON_CLIENT_SECRET` | No | Client Secret de tu app de Patreon |
+| `PATREON_CREATOR_ACCESS_TOKEN` | No | Creator Access Token (para sincronizar tiers) |
+
+#### Anuncios (Opcional)
+
+| Variable | Requerida | Default | Descripción |
+|----------|-----------|---------|-------------|
+| `ADS_BANNER_URL` | No | - | URL de la imagen del banner superior |
+| `ADS_BANNER_LINK` | No | - | Link de destino al hacer clic en el banner |
+| `ADS_DIRECT_LINK` | No | - | Direct link que se abre antes de ir al recurso |
+
+#### GitHub Sync (Opcional, para respaldo de DB a repo)
+
+| Variable | Requerida | Descripción |
+|----------|-----------|-------------|
+| `GITHUB_OWNER` | No | Tu usuario de GitHub |
+| `GITHUB_REPO` | No | Nombre del repo donde se respaldará la DB |
+| `GITHUB_TOKEN` | No | Personal Access Token de GitHub con permiso `repo` |
+| `GITHUB_BRANCH` | No | Rama donde se hará commit (default: `main`) |
 
 ### Archivo `.env` (solo para local)
 
 ```env
+# Admin
 ADMIN_USER=admin
 ADMIN_PASS=admin123
 PIN_REGISTRO=123456
+
+# Servidor
 PORT=3000
+NODE_ENV=development
 
 # Patreon (opcional)
+PATREON_URL=https://www.patreon.com/tu_campana
 PATREON_CLIENT_ID=
 PATREON_CLIENT_SECRET=
 PATREON_CREATOR_ACCESS_TOKEN=
 
-# Monetag (opcional)
-MONETAG_DIRECT_LINK=
+# Anuncios (opcional)
+ADS_BANNER_URL=
+ADS_BANNER_LINK=
+ADS_DIRECT_LINK=
+
+# GitHub Sync (opcional)
+GITHUB_OWNER=
+GITHUB_REPO=
+GITHUB_TOKEN=
 ```
 
 ---

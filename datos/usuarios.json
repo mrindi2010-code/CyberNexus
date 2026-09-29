@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "nombre": "testuser",
+    "clave": "scrypt:4a87b8e833bbf8c0526c8711a17d640c:dc6fb714237fe5c11c8e60daa692e012a4003d42f299ca1cf2d767806ca9834a2c6492c2b6223a7c1e254a7eb9cab5797b8c11b0a58d41ee877a88aa1a834e7b",
+    "token": "c9e702d960aeb5cb88df1c7e4a581d89",
+    "dispositivoId": "",
+    "baneado": false,
+    "motivoBaneo": "",
+    "motivoExpulsion": "",
+    "sinAnuncios": false,
+    "sinAnunciosForzado": false,
+    "nivelPatreon": 0,
+    "patreonId": "",
+    "patreonAccessToken": "",
+    "patreonRefreshToken": "",
+    "patreonVerificadoEn": null,
+    "fotoPerfil": "",
+    "creadoEn": "2026-09-29T20:43:10.558Z",
+    "ultimaExpulsion": null,
+    "ultimaActividad": null
+  }
+]

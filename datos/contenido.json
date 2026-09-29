@@ -1,4 +1,23 @@
 {
   "categorias": [],
-  "enlaces": []
+  "enlaces": [
+    {
+      "titulo": "Test Link Editado",
+      "url": "https://example2.com",
+      "vistaPrevia": "https://example2.com/img.jpg",
+      "descripcion": "",
+      "categorias": [],
+      "premium": true,
+      "tierRequerido": 3,
+      "usarColorCategoria": false,
+      "colorPersonalizado": "#00e5ff",
+      "encuadreImagen": {
+        "x": 50,
+        "y": 50,
+        "ajuste": "cover"
+      },
+      "creadoEn": "2026-09-28T22:45:06.151Z",
+      "autor": "admin"
+    }
+  ]
 }

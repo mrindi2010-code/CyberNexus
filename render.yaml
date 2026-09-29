@@ -24,5 +24,9 @@ services:
         sync: false
       - key: PATREON_CREATOR_ACCESS_TOKEN
         sync: false
-      - key: MONETAG_DIRECT_LINK
+      - key: ADS_BANNER_URL
+        sync: false
+      - key: ADS_BANNER_LINK
+        sync: false
+      - key: ADS_DIRECT_LINK
         sync: false
