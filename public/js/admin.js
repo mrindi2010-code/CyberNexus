@@ -1059,7 +1059,8 @@ async function guardarMusica() {
 
 // ---------- Anuncios configurables ----------
 function prepararModalAnuncios() {
-    const ads = configuracionSistema.anuncios || { bannerUrl: '', bannerLink: '', directLink: '' };
+    const ads = configuracionSistema.anuncios || { bannerUrl: '', bannerLink: '', bannerScript: '', directLink: '' };
+    document.getElementById('ads-banner-script').value = ads.bannerScript || '';
     document.getElementById('ads-banner-url').value = ads.bannerUrl || '';
     document.getElementById('ads-banner-link').value = ads.bannerLink || '';
     document.getElementById('ads-direct-link').value = ads.directLink || '';
@@ -1067,13 +1068,14 @@ function prepararModalAnuncios() {
 }
 
 async function guardarAnuncios() {
+    const bannerScript = document.getElementById('ads-banner-script').value.trim();
     const bannerUrl = document.getElementById('ads-banner-url').value.trim();
     const bannerLink = document.getElementById('ads-banner-link').value.trim();
     const directLink = document.getElementById('ads-direct-link').value.trim();
     const res = await fetch('/api/admin/configuracion', {
         method: 'POST',
         headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ anuncios: { bannerUrl, bannerLink, directLink } })
+        body: JSON.stringify({ anuncios: { bannerScript, bannerUrl, bannerLink, directLink } })
     });
     if (res.ok) { cerrarModal('modal-anuncios'); cargarConfig(); }
     else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
@@ -1084,7 +1086,8 @@ function dibujarResumenAnuncios() {
     if (!contenedor) return;
     const ads = configuracionSistema.anuncios || {};
     const activos = [];
-    if (ads.bannerUrl && ads.bannerLink) activos.push('Banner superior');
+    if (ads.bannerScript) activos.push('Banner (script)');
+    else if (ads.bannerUrl && ads.bannerLink) activos.push('Banner superior');
     if (ads.directLink) activos.push('Direct Link');
     if (activos.length === 0) {
         contenedor.innerHTML = `<div class="dato-indicador"><span class="dato-titulo">Sin anuncios configurados</span><span class="dato-valor acento-magenta">-</span></div>`;

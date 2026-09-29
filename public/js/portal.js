@@ -628,24 +628,41 @@ function abrirConDirectLink(urlDestino) {
 
 // Muestra el banner de anuncios superior solo para visitantes SIN suscripcion
 function mostrarBannerSuperior() {
-    const bannerUrl = CONFIG_CLIENTE.adsBannerUrl;
-    const bannerLink = CONFIG_CLIENTE.adsBannerLink;
-    if (!bannerUrl || !bannerLink) return;
     // No mostrar si el usuario tiene Patreon activo o sinAnuncios forzado
     if (sesionActual && sesionActual.sinAnuncios) return;
 
     const bannerExistente = document.getElementById('banner-superior-ads');
     if (bannerExistente) bannerExistente.remove();
 
+    const bannerScript = CONFIG_CLIENTE.adsBannerScript;
+    const bannerUrl = CONFIG_CLIENTE.adsBannerUrl;
+    const bannerLink = CONFIG_CLIENTE.adsBannerLink;
+
+    // Si no hay nada configurado, no mostrar nada
+    if (!bannerScript && (!bannerUrl || !bannerLink)) return;
+
     const banner = document.createElement('div');
     banner.id = 'banner-superior-ads';
     banner.style.cssText = 'width:100%;text-align:center;background:#0a0a12;border-bottom:1px solid #252538;padding:8px 0;position:relative;z-index:1000;';
-    banner.innerHTML = `
-        <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;">
-            <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="max-width:728px;width:95%;height:auto;border-radius:4px;" onerror="this.parentElement.parentElement.style.display='none'">
-        </a>
-        <button onclick="document.getElementById('banner-superior-ads').style.display='none'" style="position:absolute;top:4px;right:8px;background:none;border:none;color:#555;cursor:pointer;font-size:12px;">X</button>
-    `;
+
+    if (bannerScript) {
+        // Modo script: insertar el codigo HTML/Script directamente (Adsterra, etc.)
+        banner.innerHTML = bannerScript;
+    } else {
+        // Modo imagen: banner con imagen + link
+        banner.innerHTML = `
+            <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;">
+                <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="max-width:728px;width:95%;height:auto;border-radius:4px;" onerror="this.parentElement.parentElement.style.display='none'">
+            </a>`;
+    }
+
+    // Boton X para cerrar (siempre presente)
+    const btnCerrar = document.createElement('button');
+    btnCerrar.innerText = 'X';
+    btnCerrar.style.cssText = 'position:absolute;top:4px;right:8px;background:none;border:none;color:#555;cursor:pointer;font-size:12px;';
+    btnCerrar.onclick = () => { banner.style.display = 'none'; };
+    banner.appendChild(btnCerrar);
+
     document.body.insertBefore(banner, document.body.firstChild);
 }
 

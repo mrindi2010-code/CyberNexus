@@ -43,30 +43,45 @@ Este link es tu **Direct Link**. Guardalo para despues.
 
 ---
 
-## Paso 3: Obtener un Banner (Banner Ad)
+## Paso 3: Obtener un Banner (Script de Adsterra)
 
-El banner es la imagen que aparece arriba de todo en tu portal.
+El banner de Adsterra se genera con un **script HTML**, no con una imagen fija. Esto permite que Adsterra muestre diferentes anuncios automaticamente.
 
 1. En el panel de Adsterra, ve a **Banners** o **Banner Ads**
 2. Haz clic en **Create** o **Add new**
-3. Selecciona el tamano **728x90** (Leaderboard) - es el que mejor se ve en la parte superior
-4. Tambien puedes usar **468x60** o **320x50** si prefieres
-5. Guarda y copia el link del banner. Se ve algo asi:
+3. Selecciona el tamano **728x90** (Leaderboard)
+4. Tambien puedes usar **468x60** o **320x50**
+5. Adsterra te dara un codigo como este:
 
-```
-https://alwingulla.com/4/1234567?var=banner728
+```html
+<script type="text/javascript">
+    atOptions = {
+        'key' : 'f0179f492df65a230728b32715b74401',
+        'format' : 'iframe',
+        'height' : 90,
+        'width' : 728,
+        'params' : {}
+    };
+</script>
+<script type="text/javascript" src="https://www.highrevenueformat.com/f0179f492df65a230728b32715b74401/invoke.js"></script>
 ```
 
-Este link es tu **Banner Link**. Guardalo.
+6. **Copia TODO el codigo** (ambos bloques `<script>`)
+7. Pegalo en el campo **"Codigo HTML/Script del banner"** en Cyber Nexus
+
+> **Por que no sale imagen?** El script de Adsterra genera un iframe dinamico. A veces tarda unos segundos en cargar. Si ves solo una X, puede ser que:
+> - El script necesita que tu sitio este en un dominio real (no localhost)
+> - Adsterra esta cargando el anuncio
+> - Prueba desde Render con tu URL publica
 
 ### Opcion alternativa: Usar una imagen propia
 
-Si no quieres usar el banner de Adsterra directamente, puedes:
-1. Descargar la imagen del banner de Adsterra (o crear tu propia imagen promocional)
-2. Subirla a **Imgur** (https://imgur.com/upload)
-3. Copiar el link directo de la imagen (termina en .jpg o .png)
-4. Usar ese link como URL del banner
-5. El link de destino del banner sera tu Smart Link de Adsterra
+Si prefieres un banner con imagen fija en vez de script:
+1. Crea una imagen de 728x90 px
+2. Subela a **Imgur** (https://imgur.com/upload)
+3. Copia el link directo de la imagen
+4. Usa los campos "URL del banner" y "Link de destino" en Cyber Nexus
+5. Deja vacio el campo "Codigo HTML/Script"
 
 ---
 
@@ -80,12 +95,18 @@ Si no quieres usar el banner de Adsterra directamente, puedes:
 
 3. Completa los campos:
 
-### Banner Superior
+### Banner con Script (RECOMENDADO - Adsterra)
 
 | Campo | Que poner | Ejemplo |
 |-------|-----------|---------|
-| **URL del banner (imagen)** | Link directo a la imagen del banner (termina en .jpg/.png) o el link del banner de Adsterra | `https://i.imgur.com/mitbanner.jpg` |
-| **Link de destino del banner** | Tu Smart Link de Adsterra o el link al que quieres que lleve el banner | `https://alwingulla.com/4/1234567` |
+| **Codigo HTML/Script** | Pega el codigo `<script>` completo que te da Adsterra | `<script>atOptions={...};</script><script src="..."></script>` |
+
+### Banner por Imagen (alternativa)
+
+| Campo | Que poner | Ejemplo |
+|-------|-----------|---------|
+| **URL del banner (imagen)** | Link directo a la imagen (termina en .jpg/.png) | `https://i.imgur.com/mitbanner.jpg` |
+| **Link de destino del banner** | Link al que lleva al hacer clic | `https://alwingulla.com/4/1234567` |
 
 ### Direct Link / Smart Link
 
@@ -132,6 +153,13 @@ Todas funcionan igual en Cyber Nexus: solo necesitas el link directo (smart link
 ## Variables de entorno en Render (opcional)
 
 Si prefieres configurar los anuncios directamente en Render sin entrar al panel admin:
+
+```env
+ADS_BANNER_SCRIPT=<script>atOptions={...};</script><script src="..."></script>
+ADS_DIRECT_LINK=https://alwingulla.com/4/1234567
+```
+
+O si usas banner por imagen:
 
 ```env
 ADS_BANNER_URL=https://i.imgur.com/tubanner.jpg

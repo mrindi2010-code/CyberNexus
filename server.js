@@ -28,6 +28,7 @@ const CONFIG = {
     // Anuncios configurables (reemplaza a Monetag)
     adsBannerUrl: (process.env.ADS_BANNER_URL || '').trim(),
     adsBannerLink: (process.env.ADS_BANNER_LINK || '').trim(),
+    adsBannerScript: (process.env.ADS_BANNER_SCRIPT || '').trim(),
     adsDirectLink: (process.env.ADS_DIRECT_LINK || '').trim(),
     patreonUrl: (process.env.PATREON_URL || '').trim(),
     patreonClientId: (process.env.PATREON_CLIENT_ID || '').trim(),
@@ -291,7 +292,7 @@ function inicializarDB() {
     // Configuracion (patreon tiers, musica, anuncios)
     if (!fs.existsSync(rutasDB.configuracion)) {
         escribirDB('configuracion', {
-            anuncios: { bannerUrl: '', bannerLink: '', directLink: '' },
+            anuncios: { bannerUrl: '', bannerLink: '', bannerScript: '', directLink: '' },
             musica: { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 },
             patreonTierConfig: {},
             nombreSitio: 'Cyber Nexus',
@@ -1522,6 +1523,7 @@ app.post('/api/admin/configuracion', requiereAdmin, (req, res) => {
         configuracion.anuncios = {
             bannerUrl: String(req.body.anuncios.bannerUrl || configuracion.anuncios?.bannerUrl || '').trim(),
             bannerLink: String(req.body.anuncios.bannerLink || configuracion.anuncios?.bannerLink || '').trim(),
+            bannerScript: String(req.body.anuncios.bannerScript || configuracion.anuncios?.bannerScript || '').trim(),
             directLink: String(req.body.anuncios.directLink || configuracion.anuncios?.directLink || '').trim()
         };
     }
@@ -1541,6 +1543,7 @@ app.get('/api/contenido/configuracion', (req, res) => {
         anuncios: {
             bannerUrl: anuncios.bannerUrl || '',
             bannerLink: anuncios.bannerLink || '',
+            bannerScript: anuncios.bannerScript || '',
             directLink: anuncios.directLink || ''
         }
     });
@@ -1630,6 +1633,7 @@ function inyectarConfiguracion(html) {
         window.NEXUS_CONFIG = ${JSON.stringify({
             adsBannerUrl: anuncios.bannerUrl || '',
             adsBannerLink: anuncios.bannerLink || '',
+            adsBannerScript: anuncios.bannerScript || '',
             adsDirectLink: anuncios.directLink || '',
             patreonUrl: CONFIG.patreonUrl,
             patreonOAuth: PATREON_OAUTH_ACTIVO,

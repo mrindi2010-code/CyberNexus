@@ -26,6 +26,9 @@
     "@mercuryworkshop/wisp-js": "^0.4.1",
     "archiver": "^7.0.1",
     "express": "^5.2.1",
+    "fs": "^0.0.1-security",
+    "multer": "^2.4.0",
+    "path": "^0.12.7",
     "ws": "^8.22.0"
   },
   "devDependencies": {

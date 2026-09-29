@@ -213,7 +213,8 @@ El servidor lee estas variables de entorno. En local puedes crear un archivo `.e
 
 | Variable | Requerida | Default | Descripción |
 |----------|-----------|---------|-------------|
-| `ADS_BANNER_URL` | No | - | URL de la imagen del banner superior |
+| `ADS_BANNER_SCRIPT` | No | - | Código HTML/Script del banner (ej: script de Adsterra) |
+| `ADS_BANNER_URL` | No | - | URL de la imagen del banner superior (alternativa al script) |
 | `ADS_BANNER_LINK` | No | - | Link de destino al hacer clic en el banner |
 | `ADS_DIRECT_LINK` | No | - | Direct link que se abre antes de ir al recurso |
 
@@ -245,6 +246,7 @@ PATREON_CLIENT_SECRET=
 PATREON_CREATOR_ACCESS_TOKEN=
 
 # Anuncios (opcional)
+ADS_BANNER_SCRIPT=
 ADS_BANNER_URL=
 ADS_BANNER_LINK=
 ADS_DIRECT_LINK=
