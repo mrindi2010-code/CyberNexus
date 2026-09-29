@@ -1513,18 +1513,22 @@ app.get('/api/admin/configuracion', requiereAdmin, (req, res) => {
 app.post('/api/admin/configuracion', requiereAdmin, (req, res) => {
     const configuracion = leerDB('configuracion');
     if (req.body.musica) {
+        const mus = req.body.musica;
+        const prevMus = configuracion.musica || {};
         configuracion.musica = {
-            url: String(req.body.musica.url || configuracion.musica?.url || '').trim(),
-            activa: Boolean(req.body.musica.activa),
-            volumen: Math.min(1, Math.max(0, Number(req.body.musica.volumen !== undefined ? req.body.musica.volumen : (configuracion.musica?.volumen || 0.5))))
+            url: String(mus.url !== undefined ? mus.url : prevMus.url ?? '').trim(),
+            activa: Boolean(mus.activa),
+            volumen: Math.min(1, Math.max(0, Number(mus.volumen !== undefined ? mus.volumen : (prevMus.volumen ?? 0.5))))
         };
     }
     if (req.body.anuncios) {
+        const ads = req.body.anuncios;
+        const prev = configuracion.anuncios || {};
         configuracion.anuncios = {
-            bannerUrl: String(req.body.anuncios.bannerUrl || configuracion.anuncios?.bannerUrl || '').trim(),
-            bannerLink: String(req.body.anuncios.bannerLink || configuracion.anuncios?.bannerLink || '').trim(),
-            bannerScript: String(req.body.anuncios.bannerScript || configuracion.anuncios?.bannerScript || '').trim(),
-            directLink: String(req.body.anuncios.directLink || configuracion.anuncios?.directLink || '').trim()
+            bannerUrl: String(ads.bannerUrl !== undefined ? ads.bannerUrl : prev.bannerUrl ?? '').trim(),
+            bannerLink: String(ads.bannerLink !== undefined ? ads.bannerLink : prev.bannerLink ?? '').trim(),
+            bannerScript: String(ads.bannerScript !== undefined ? ads.bannerScript : prev.bannerScript ?? '').trim(),
+            directLink: String(ads.directLink !== undefined ? ads.directLink : prev.directLink ?? '').trim()
         };
     }
     escribirDB('configuracion', configuracion);
@@ -1640,7 +1644,7 @@ function inyectarConfiguracion(html) {
             rutaMusica: musica.url || '/musica/fondo.mp3',
             musicaActiva: Boolean(musica.activa),
             volumenMusica: Number(musica.volumen || 0.5)
-        })};
+        }).replace(/</g, '\\u003c')};
         window.ES_LOCAL = ${JSON.stringify(ES_LOCAL)};
         window.ES_RENDER = ${JSON.stringify(ES_RENDER)};
     })();</script>`;
