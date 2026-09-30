@@ -77,7 +77,7 @@
     "fotoPerfil": "",
     "creadoEn": "2026-09-28T16:30:34.145Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-28T16:41:22.593Z"
+    "ultimaActividad": "2026-09-30T16:23:03.331Z"
   },
   {
     "nombre": "zaya",
@@ -97,13 +97,13 @@
     "fotoPerfil": "",
     "creadoEn": "2026-09-28T18:31:15.808Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-28T20:55:19.353Z"
+    "ultimaActividad": "2026-09-30T16:26:09.055Z"
   },
   {
     "nombre": "Bocchi",
     "clave": "scrypt:a05a96a77b6849951dd60ada832e49c3:a5ebcaf4dff8cb32d0b43b0c2ae0de912741b22d19a67748795f3dae95b56220c7c78bbf952d038de9b4f4a31765e0ba49a42099f5e9cecaa49553d60c3f4765",
-    "token": "b179a4e2a003d510136b2a458743fce0",
-    "dispositivoId": "DEV-5613fe5ag5pmulpmb1m",
+    "token": "c9ef34a824dfc508a13747422dac8a97",
+    "dispositivoId": "DEV-l6xt9ql2p6bmulpm7gi",
     "baneado": false,
     "motivoBaneo": "",
     "motivoExpulsion": "",
@@ -117,12 +117,12 @@
     "fotoPerfil": "",
     "creadoEn": "2026-09-28T20:39:03.630Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-28T20:40:13.236Z"
+    "ultimaActividad": "2026-09-30T05:25:21.054Z"
   },
   {
     "nombre": "MrIndi",
     "clave": "scrypt:11ba3bdd486f2d06ad96deb6cabb81ca:5a4d3c6f10939e88689bdd9631e16c2c716dd5f50f3068e98c80755e10d254451219789b06d2ac073879b3f423fcafdcb588e32247d92b7c0b09e2ca5827f20e",
-    "token": "27aa32620f878bee0f7a7591f18c23ad",
+    "token": "fff910bce8777dd4ab3efb3282589081",
     "dispositivoId": "DEV-qsghzt0hs9muj8yffo",
     "baneado": false,
     "motivoBaneo": "",
@@ -137,6 +137,26 @@
     "fotoPerfil": "https://imgs.search.brave.com/O6TGMChOUxniaiwZTipOsDOBq4KBokO27iqQOKGowx8/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9wcmV2/aWV3LnJlZGQuaXQv/cG9zdC13aGF0LWJv/Y2NoaS10aGUtcm9j/ay1waWN0dXJlLXlv/dS13b3VsZC1wdXQt/aW4teW91ci12MC0z/enF0cGw4OHYya2Ex/LmpwZWc_d2lkdGg9/MTE3MCZmb3JtYXQ9/cGpwZyZhdXRvPXdl/YnAmcz1hN2Y5YTZl/NzJjNDg2ZWIwN2Y2/ODBmZmY0YzczN2Ew/MmI4OTI1NjM5",
     "creadoEn": "2026-09-29T07:45:00.229Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-29T23:14:34.061Z"
+    "ultimaActividad": "2026-09-30T17:02:55.217Z"
+  },
+  {
+    "nombre": "aaron",
+    "clave": "scrypt:88936911790819bf7ec4f6e3bed3ef1f:4e403060fb0ceb4c407ef565590cd9b715928ecbbb7fd34b103ace13a815c1fbd43fbf4374b92b7729c4fecf1427031f1d321d22ad0ea079ce10ed7b567cb4c6",
+    "token": "24ad7e8db8b911da5916715a34ec33c1",
+    "dispositivoId": "DEV-1f6cb7zsrasmuobcsrt",
+    "baneado": false,
+    "motivoBaneo": "",
+    "motivoExpulsion": "",
+    "sinAnuncios": false,
+    "sinAnunciosForzado": false,
+    "nivelPatreon": 0,
+    "patreonId": "",
+    "patreonAccessToken": "",
+    "patreonRefreshToken": "",
+    "patreonVerificadoEn": null,
+    "fotoPerfil": "",
+    "creadoEn": "2026-09-30T16:23:30.361Z",
+    "ultimaExpulsion": null,
+    "ultimaActividad": "2026-09-30T17:00:19.562Z"
   }
 ]
