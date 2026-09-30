@@ -643,27 +643,64 @@ function mostrarBannerSuperior() {
 
     const banner = document.createElement('div');
     banner.id = 'banner-superior-ads';
-    banner.style.cssText = 'width:100%;text-align:center;background:#0a0a12;border-bottom:1px solid #252538;padding:8px 0;position:relative;z-index:1000;';
+    banner.style.cssText = 'width:100%;text-align:center;background:#0a0a12;border-bottom:1px solid #252538;padding:8px 0;position:relative;z-index:1000;min-height:90px;';
+
+    // Contenedor interno para el anuncio (aislado del fondo oscuro)
+    const adContainer = document.createElement('div');
+    adContainer.id = 'banner-ad-container';
+    adContainer.style.cssText = 'display:inline-block;max-width:728px;width:95%;min-height:90px;background:#fff;border-radius:4px;overflow:hidden;position:relative;';
 
     if (bannerScript) {
         // Modo script: insertar el codigo HTML/Script directamente (Adsterra, etc.)
-        banner.innerHTML = bannerScript;
+        adContainer.innerHTML = bannerScript;
     } else {
         // Modo imagen: banner con imagen + link
-        banner.innerHTML = `
-            <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;">
-                <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="max-width:728px;width:95%;height:auto;border-radius:4px;" onerror="this.parentElement.parentElement.style.display='none'">
+        adContainer.innerHTML = `
+            <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;width:100%;">
+                <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="width:100%;height:auto;display:block;" onerror="this.parentElement.parentElement.style.display='none'">
             </a>`;
     }
+
+    banner.appendChild(adContainer);
 
     // Boton X para cerrar (siempre presente)
     const btnCerrar = document.createElement('button');
     btnCerrar.innerText = 'X';
-    btnCerrar.style.cssText = 'position:absolute;top:4px;right:8px;background:none;border:none;color:#555;cursor:pointer;font-size:12px;';
+    btnCerrar.style.cssText = 'position:absolute;top:4px;right:8px;background:rgba(0,0,0,0.6);border:none;color:#fff;cursor:pointer;font-size:12px;width:22px;height:22px;border-radius:3px;line-height:22px;padding:0;';
     btnCerrar.onclick = () => { banner.style.display = 'none'; };
     banner.appendChild(btnCerrar);
 
     document.body.insertBefore(banner, document.body.firstChild);
+
+    // --- DETECCION DE BANNER VACIO ---
+    // Si despues de 4 segundos el iframe sigue vacio, ocultamos el banner
+    // para no mostrar un recuadro en blanco. Esto es normal: Adsterra a veces
+    // no tiene anuncios disponibles para ciertas IPs/paises.
+    if (bannerScript) {
+        setTimeout(() => {
+            const iframes = banner.querySelectorAll('iframe');
+            let vacio = true;
+            iframes.forEach(iframe => {
+                try {
+                    const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                    if (doc && doc.body && doc.body.innerHTML.trim().length > 0) {
+                        vacio = false;
+                    }
+                } catch (e) {
+                    // Cross-origin: no podemos inspeccionar, asumimos que cargo algo
+                    vacio = false;
+                }
+                // Si el iframe tiene dimensiones visibles, probablemente cargo algo
+                if (iframe.offsetHeight > 20 && iframe.offsetWidth > 50) {
+                    vacio = false;
+                }
+            });
+            // Si no hay iframes o todos estan vacios, ocultar
+            if (vacio && iframes.length > 0) {
+                banner.style.display = 'none';
+            }
+        }, 4000);
+    }
 }
 
 function filtrarRecursos() {
