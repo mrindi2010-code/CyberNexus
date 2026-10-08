@@ -11,7 +11,7 @@
     <nav class="legal-nav">
         <div class="legal-nav-inner">
             <a href="/" class="legal-nav-brand">
-                <i class="fa-solid fa-cube"></i> CYBER NEXUS
+                <i class="fa-solid fa-satellite-dish"></i> CYBER NEXUS
             </a>
             <div class="legal-nav-links">
                 <a href="/privacidad.html" class="activo">Privacidad</a>
@@ -23,7 +23,7 @@
 
     <header class="legal-hero">
         <h1>Política de Privacidad</h1>
-        <p class="version">Última actualización: 15 de septiembre de 2025 | Versión 2.0</p>
+        <p class="version">Última actualización: 8 de octubre de 2026 | Versión 2.1</p>
     </header>
 
     <main class="legal-container">
@@ -43,11 +43,13 @@
         <section class="legal-section" id="sec1">
             <h2><span class="legal-section-number">1</span> Información que Recopilamos</h2>
             <h3>1.1 Información proporcionada por el usuario</h3>
-            <p>Al registrarse o utilizar ciertas funciones de Cyber Nexus, podemos recopilar:</p>
+            <p>Al registrarse o utilizar ciertas funciones de Cyber Nexus, recopilamos únicamente los datos necesarios para el funcionamiento de la Plataforma:</p>
             <ul>
                 <li><strong>Nombre de usuario:</strong> Identificador público dentro de la Plataforma.</li>
-                <li><strong>Contraseña:</strong> Almacenada de forma cifrada mediante algoritmos de hashing seguros (SHA-256 con salt).</li>
+                <li><strong>Contraseña:</strong> Almacenada de forma cifrada mediante algoritmos de hashing seguros (SHA-256 con salt). Nunca guardamos su clave en texto plano.</li>
                 <li><strong>Token de sesión:</strong> Generado automáticamente para mantener su sesión activa.</li>
+                <li><strong>Identificador de dispositivo:</strong> Un ID generado localmente en su navegador, usado para medidas anti-abuso y control de sesiones.</li>
+                <li><strong>Comentarios:</strong> Los comentarios y sugerencias que usted publica voluntariamente en la Plataforma.</li>
                 <li><strong>Foto de perfil:</strong> Imagen opcional proporcionada por el usuario (URL o archivo subido).</li>
                 <li><strong>Preferencias:</strong> Configuraciones de idioma, tema visual y efectos de interfaz.</li>
             </ul>
@@ -112,6 +114,7 @@
             <ul>
                 <li><strong>Con su consentimiento:</strong> Cuando usted autoriza explícitamente la compartición.</li>
                 <li><strong>Proveedores de servicios:</strong> Únicamente Patreon, para la gestión de suscripciones y beneficios asociados.</li>
+                <li><strong>Redes publicitarias:</strong> Al mostrarse anuncios, las redes publicitarias de terceros (por ejemplo, Adsterra) reciben datos técnicos estándar de su navegador (dirección IP, agente de usuario, identificadores de cookies propios) directamente, sin pasar por nuestras bases de datos. Consulte la sección 6 para más detalles.</li>
                 <li><strong>Obligaciones legales:</strong> Cuando sea requerido por ley, orden judicial o proceso legal válido.</li>
                 <li><strong>Protección de derechos:</strong> Para investigar y prevenir actividades fraudulentas o que violen estos Términos.</li>
             </ul>
@@ -132,18 +135,29 @@
 
         <section class="legal-section" id="sec6">
             <h2><span class="legal-section-number">6</span> Cookies y Tecnologías Similares</h2>
+            <h3>6.1 Almacenamiento propio</h3>
             <p>Cyber Nexus utiliza almacenamiento local del navegador (localStorage) para:</p>
             <ul>
                 <li>Mantener su sesión activa mediante el token de autenticación.</li>
                 <li>Recordar sus preferencias de idioma y configuración visual.</li>
+                <li>Almacenar el identificador de dispositivo generado localmente.</li>
                 <li>Almacenar temporalmente estados de la interfaz (como filtros de categoría).</li>
             </ul>
-            <p>No utilizamos cookies de seguimiento de terceros, ni publicidad comportamental basada en cookies.</p>
+
+            <h3>6.2 Cookies de redes publicitarias de terceros</h3>
+            <p>La Plataforma muestra anuncios servidos por <strong>redes publicitarias de terceros</strong> (por ejemplo, Adsterra). Estas redes pueden:</p>
+            <ul>
+                <li>Instalar y leer <strong>cookies propias</strong> en su navegador cuando se muestran sus anuncios.</li>
+                <li>Utilizar identificadores de dispositivo o de navegación para medir impresiones, limitar la frecuencia de anuncios y ofrecer publicidad relevante.</li>
+                <li>Recopilar datos técnicos (dirección IP, agente de usuario, páginas de referencia) conforme a sus propias políticas de privacidad, sobre las cuales Cyber Nexus no tiene control.</li>
+            </ul>
+            <p>Cyber Nexus no tiene acceso a las cookies de dichas redes ni comparte con ellas los datos de su cuenta. Los <strong>suscriptores de Patreon con plan activo navegan sin anuncios</strong>, por lo que no se cargan scripts ni cookies publicitarias durante su navegación.</p>
+            <p>Usted puede bloquear o eliminar las cookies de terceros desde la configuración de su navegador; hacerlo no impide el uso de la Plataforma, aunque puede afectar a la correcta visualización de los anuncios.</p>
         </section>
 
         <section class="legal-section" id="sec7">
             <h2><span class="legal-section-number">7</span> Enlaces a Terceros</h2>
-            <p>La Plataforma contiene enlaces a sitios web de terceros. Esta Política de Privacidad no se aplica a dichos sitios. Le recomendamos revisar las políticas de privacidad de cada sitio externo que visite.</p>
+            <p>La Plataforma es un directorio de enlaces a sitios web de terceros: <strong>los enlaces no son propiedad del Administrador</strong> y cada sitio enlazado tiene sus propias políticas. Esta Política de Privacidad no se aplica a dichos sitios ni a las redes publicitarias que sirven anuncios. Le recomendamos revisar las políticas de privacidad de cada sitio externo que visite.</p>
         </section>
 
         <section class="legal-section" id="sec8">
@@ -163,13 +177,18 @@
     </main>
 
     <footer class="legal-footer">
-        <p>© 2025 Cyber Nexus. Todos los derechos reservados. | <a href="/">Volver al portal</a></p>
+        <div class="legal-footer-links">
+            <a href="/terminos.html">Términos de Servicio</a>
+            <a href="/privacidad.html">Política de Privacidad</a>
+            <a href="/dmca.html">DMCA / Aviso Legal</a>
+        </div>
+        <p>© 2026 Cyber Nexus. Todos los derechos reservados. | <a href="/">Volver al portal</a></p>
     </footer>
 
     <script>
     function descargarMD() {
         const md = `# Política de Privacidad - Cyber Nexus
-**Última actualización:** 15 de septiembre de 2025 | **Versión:** 2.0
+**Última actualización:** 8 de octubre de 2026 | **Versión:** 2.1
 
 ---
 
@@ -181,8 +200,10 @@
 
 ### 1.1 Información proporcionada por el usuario
 - **Nombre de usuario:** Identificador público dentro de la Plataforma.
-- **Contraseña:** Almacenada de forma cifrada mediante SHA-256 con salt.
+- **Contraseña:** Almacenada con hashing SHA-256 + salt (nunca en texto plano).
 - **Token de sesión:** Generado automáticamente.
+- **Identificador de dispositivo:** ID local para medidas anti-abuso.
+- **Comentarios:** Los que usted publica voluntariamente.
 - **Foto de perfil:** Imagen opcional.
 - **Preferencias:** Idioma, tema visual y efectos.
 
@@ -224,6 +245,7 @@ Los datos se conservan mientras la cuenta esté activa. Eliminación bajo solici
 
 Cyber Nexus **no vende ni comercializa** información personal. Solo se comparte con:
 - Patreon (gestión de suscripciones).
+- Redes publicitarias (p. ej. Adsterra): reciben datos técnicos estándar del navegador al servir anuncios, sin acceso a su cuenta.
 - Autoridades legales (bajo requerimiento válido).
 
 ## 5. Sus Derechos
@@ -234,11 +256,15 @@ Cyber Nexus **no vende ni comercializa** información personal. Solo se comparte
 
 ## 6. Cookies y Tecnologías Similares
 
-Utilizamos localStorage para sesión, preferencias de idioma y configuración visual. No usamos cookies de terceros.
+### 6.1 Almacenamiento propio
+Utilizamos localStorage para sesión, preferencias, identificador de dispositivo y estados de la interfaz.
+
+### 6.2 Cookies de redes publicitarias
+Las redes de anuncios de terceros (p. ej. Adsterra) pueden instalar cookies propias, usar identificadores de dispositivo y recopilar datos técnicos conforme a sus propias políticas. Cyber Nexus no tiene acceso a esas cookies ni comparte los datos de su cuenta. Los suscriptores de Patreon navegan sin anuncios, por lo que no se cargan scripts ni cookies publicitarias. Puede bloquear cookies de terceros desde su navegador.
 
 ## 7. Enlaces a Terceros
 
-Esta política no aplica a sitios externos enlazados desde la Plataforma.
+La Plataforma es un directorio de enlaces: los enlaces no son propiedad del Administrador y cada sitio enlazado tiene sus propias políticas. Esta política no aplica a sitios externos ni a redes publicitarias.
 
 ## 8. Cambios a esta Política
 
@@ -250,7 +276,7 @@ Contacte al Administrador a través del sistema interno o los canales de Patreon
 
 ---
 
-*© 2025 Cyber Nexus. Todos los derechos reservados.*
+*© 2026 Cyber Nexus. Todos los derechos reservados.*
 `;
         const blob = new Blob([md], { type: 'text/markdown' });
         const url = URL.createObjectURL(blob);

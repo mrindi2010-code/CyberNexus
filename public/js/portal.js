@@ -645,62 +645,108 @@ function mostrarBannerSuperior() {
     banner.id = 'banner-superior-ads';
     banner.style.cssText = 'width:100%;text-align:center;background:#0a0a12;border-bottom:1px solid #252538;padding:8px 0;position:relative;z-index:1000;min-height:90px;';
 
-    // Contenedor interno para el anuncio (aislado del fondo oscuro)
+    // Contenedor interno del anuncio, integrado al tema oscuro (sin fondo blanco)
     const adContainer = document.createElement('div');
     adContainer.id = 'banner-ad-container';
-    adContainer.style.cssText = 'display:inline-block;max-width:728px;width:95%;min-height:90px;background:#fff;border-radius:4px;overflow:hidden;position:relative;';
+    adContainer.style.cssText = 'display:inline-block;max-width:728px;width:95%;min-height:90px;background:#0e101a;border:1px solid rgba(0,229,255,0.25);border-radius:4px;overflow:hidden;position:relative;';
 
-    if (bannerScript) {
-        // Modo script: insertar el codigo HTML/Script directamente (Adsterra, etc.)
-        adContainer.innerHTML = bannerScript;
-    } else {
-        // Modo imagen: banner con imagen + link
-        adContainer.innerHTML = `
-            <a href="${escaparHtml(bannerLink)}" target="_blank" rel="noopener" onclick="fetch('/api/clic',{method:'POST'}).catch(()=>{})" style="display:inline-block;width:100%;">
-                <img src="${escaparHtml(bannerUrl)}" alt="Anuncio" style="width:100%;height:auto;display:block;" onerror="this.parentElement.parentElement.style.display='none'">
-            </a>`;
-    }
+    // Marcador de carga: se oculta cuando el anuncio termina de pintarse
+    const placeholder = document.createElement('div');
+    placeholder.id = 'banner-ad-placeholder';
+    placeholder.style.cssText = 'display:flex;align-items:center;justify-content:center;min-height:90px;font-family:\'Share Tech Mono\',monospace;font-size:12px;letter-spacing:2px;color:#5b6076;';
+    placeholder.innerText = '// CARGANDO ANUNCIO...';
+    adContainer.appendChild(placeholder);
 
     banner.appendChild(adContainer);
 
     // Boton X para cerrar (siempre presente)
     const btnCerrar = document.createElement('button');
     btnCerrar.innerText = 'X';
-    btnCerrar.style.cssText = 'position:absolute;top:4px;right:8px;background:rgba(0,0,0,0.6);border:none;color:#fff;cursor:pointer;font-size:12px;width:22px;height:22px;border-radius:3px;line-height:22px;padding:0;';
+    btnCerrar.style.cssText = 'position:absolute;top:4px;right:8px;background:rgba(0,0,0,0.6);border:1px solid rgba(0,229,255,0.3);color:#fff;cursor:pointer;font-size:12px;width:22px;height:22px;border-radius:3px;line-height:22px;padding:0;';
     btnCerrar.onclick = () => { banner.style.display = 'none'; };
     banner.appendChild(btnCerrar);
 
+    // El banner debe estar en el documento ANTES de escribir en el iframe,
+    // porque contentDocument solo existe en iframes ya insertados
     document.body.insertBefore(banner, document.body.firstChild);
 
+    if (bannerScript) {
+        // Modo script (Adsterra, etc.):
+        // Los <script> insertados con innerHTML NO se ejecutan y el invoke.js
+        // de Adsterra depende de document.write. Por eso el codigo se escribe
+        // dentro de un iframe propio, donde document.write si funciona.
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'width:100%;height:100px;border:none;display:block;background:transparent;';
+        iframe.setAttribute('scrolling', 'no');
+        // Sandbox que PERMITE scripts (el anuncio los necesita para pintarse)
+        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+        iframe.addEventListener('load', () => { placeholder.style.display = 'none'; });
+        adContainer.appendChild(iframe);
+
+        const docIframe = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+        if (docIframe) {
+            docIframe.open();
+            docIframe.write('<!DOCTYPE html><html><head><style>body{margin:0;padding:0;display:flex;justify-content:center;background:transparent}</style></head><body>' + bannerScript + '</body></html>');
+            docIframe.close();
+        } else {
+            // Navegador muy restrictivo: ocultar el marcador y el banner
+            banner.style.display = 'none';
+        }
+    } else {
+        // Modo imagen: banner con imagen + link (sin fondo blanco)
+        const enlaceImg = document.createElement('a');
+        enlaceImg.href = bannerLink;
+        enlaceImg.target = '_blank';
+        enlaceImg.rel = 'noopener';
+        enlaceImg.style.cssText = 'display:inline-block;width:100%;';
+        enlaceImg.onclick = () => { fetch('/api/clic', { method: 'POST' }).catch(() => {}); };
+        const img = document.createElement('img');
+        img.src = bannerUrl;
+        img.alt = 'Anuncio';
+        img.style.cssText = 'width:100%;height:auto;display:block;';
+        img.onload = () => { placeholder.style.display = 'none'; };
+        img.onerror = () => { banner.style.display = 'none'; };
+        enlaceImg.appendChild(img);
+        adContainer.appendChild(enlaceImg);
+    }
+
     // --- DETECCION DE BANNER VACIO ---
-    // Si despues de 4 segundos el iframe sigue vacio, ocultamos el banner
-    // para no mostrar un recuadro en blanco. Esto es normal: Adsterra a veces
-    // no tiene anuncios disponibles para ciertas IPs/paises.
+    // Adsterra a veces no tiene anuncios disponibles para ciertas IPs/paises.
+    // Si tras 6 segundos el iframe sigue sin contenido visible, se oculta
+    // el banner completo para no dejar una caja vacia permanente.
     if (bannerScript) {
         setTimeout(() => {
             const iframes = banner.querySelectorAll('iframe');
+            // Si nunca se creo un iframe, ocultar directamente
+            if (iframes.length === 0) { banner.style.display = 'none'; return; }
             let vacio = true;
             iframes.forEach(iframe => {
                 try {
-                    const doc = iframe.contentDocument || iframe.contentWindow?.document;
-                    if (doc && doc.body && doc.body.innerHTML.trim().length > 0) {
-                        vacio = false;
+                    const doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                    if (doc && doc.body) {
+                        const altura = doc.body.scrollHeight || (doc.documentElement ? doc.documentElement.scrollHeight : 0);
+                        const tieneElementos = doc.body.querySelector('iframe,img,a,ins,div,canvas') !== null;
+                        const tieneTexto = (doc.body.innerText || '').trim().length > 0;
+                        if ((tieneElementos || tieneTexto) && altura > 10) vacio = false;
                     }
                 } catch (e) {
-                    // Cross-origin: no podemos inspeccionar, asumimos que cargo algo
-                    vacio = false;
-                }
-                // Si el iframe tiene dimensiones visibles, probablemente cargo algo
-                if (iframe.offsetHeight > 20 && iframe.offsetWidth > 50) {
-                    vacio = false;
+                    // Cross-origin: no podemos inspeccionar el interior.
+                    // Si el iframe tiene altura visible, asumimos que cargo algo.
+                    if (iframe.offsetHeight > 20) vacio = false;
                 }
             });
-            // Si no hay iframes o todos estan vacios, ocultar
-            if (vacio && iframes.length > 0) {
-                banner.style.display = 'none';
-            }
-        }, 4000);
+            if (vacio) banner.style.display = 'none';
+        }, 6000);
     }
+}
+
+// Devuelve true si el enlace pertenece a AL MENOS una categoria sensible
+function esEnlaceSensible(enlace) {
+    const catsEnlace = Array.isArray(enlace.categorias) ? enlace.categorias : (enlace.categoria ? [enlace.categoria] : []);
+    return catsEnlace.some(nombreCat => {
+        const cat = listaCategorias.find(c => c.nombre === nombreCat);
+        return Boolean(cat && cat.sensible);
+    });
 }
 
 function filtrarRecursos() {
@@ -709,12 +755,18 @@ function filtrarRecursos() {
     const filtrados = listaEnlaces.filter(enlace => {
         const catsEnlace = Array.isArray(enlace.categorias) ? enlace.categorias : (enlace.categoria ? [enlace.categoria] : []);
         let coincideCategoria;
-        if (filtroCategoriaActivo === 'todas') {
-            // En "todos" se ocultan los enlaces de categorias sensibles no confirmadas
-            coincideCategoria = !catsEnlace.some(nombreCat => {
-                const cat = listaCategorias.find(c => c.nombre === nombreCat);
-                return cat && cat.sensible && !sensiblesConfirmadas.has(nombreCat);
-            });
+        if (esEnlaceSensible(enlace)) {
+            // REGLA ESTRICTA: un enlace con alguna categoria sensible SOLO es
+            // visible cuando el filtro activo es una de SUS categorias sensibles
+            // y esa categoria ya fue confirmada por el usuario. Nunca aparece
+            // en "todas" ni en filtros de categorias normales, aunque el
+            // enlace tambien pertenezca a la categoria filtrada.
+            const catFiltro = listaCategorias.find(c => c.nombre === filtroCategoriaActivo);
+            coincideCategoria = Boolean(catFiltro && catFiltro.sensible)
+                && sensiblesConfirmadas.has(filtroCategoriaActivo)
+                && catsEnlace.includes(filtroCategoriaActivo);
+        } else if (filtroCategoriaActivo === 'todas') {
+            coincideCategoria = true;
         } else {
             coincideCategoria = catsEnlace.includes(filtroCategoriaActivo);
         }
