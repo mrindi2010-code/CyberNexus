@@ -100,30 +100,10 @@
     "ultimaActividad": "2026-09-30T16:26:09.055Z"
   },
   {
-    "nombre": "Bocchi",
-    "clave": "scrypt:a05a96a77b6849951dd60ada832e49c3:a5ebcaf4dff8cb32d0b43b0c2ae0de912741b22d19a67748795f3dae95b56220c7c78bbf952d038de9b4f4a31765e0ba49a42099f5e9cecaa49553d60c3f4765",
-    "token": "c9ef34a824dfc508a13747422dac8a97",
-    "dispositivoId": "DEV-l6xt9ql2p6bmulpm7gi",
-    "baneado": false,
-    "motivoBaneo": "",
-    "motivoExpulsion": "",
-    "sinAnuncios": false,
-    "sinAnunciosForzado": false,
-    "nivelPatreon": 0,
-    "patreonId": "",
-    "patreonAccessToken": "",
-    "patreonRefreshToken": "",
-    "patreonVerificadoEn": null,
-    "fotoPerfil": "",
-    "creadoEn": "2026-09-28T20:39:03.630Z",
-    "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-30T05:25:21.054Z"
-  },
-  {
     "nombre": "MrIndi",
     "clave": "scrypt:11ba3bdd486f2d06ad96deb6cabb81ca:5a4d3c6f10939e88689bdd9631e16c2c716dd5f50f3068e98c80755e10d254451219789b06d2ac073879b3f423fcafdcb588e32247d92b7c0b09e2ca5827f20e",
-    "token": "fff910bce8777dd4ab3efb3282589081",
-    "dispositivoId": "DEV-qsghzt0hs9muj8yffo",
+    "token": "411b2ee5c965ecfb7fcc5197f2c9e907",
+    "dispositivoId": "DEV-dgldx1150fmun0be94",
     "baneado": false,
     "motivoBaneo": "",
     "motivoExpulsion": "",
@@ -137,7 +117,7 @@
     "fotoPerfil": "https://imgs.search.brave.com/O6TGMChOUxniaiwZTipOsDOBq4KBokO27iqQOKGowx8/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9wcmV2/aWV3LnJlZGQuaXQv/cG9zdC13aGF0LWJv/Y2NoaS10aGUtcm9j/ay1waWN0dXJlLXlv/dS13b3VsZC1wdXQt/aW4teW91ci12MC0z/enF0cGw4OHYya2Ex/LmpwZWc_d2lkdGg9/MTE3MCZmb3JtYXQ9/cGpwZyZhdXRvPXdl/YnAmcz1hN2Y5YTZl/NzJjNDg2ZWIwN2Y2/ODBmZmY0YzczN2Ew/MmI4OTI1NjM5",
     "creadoEn": "2026-09-29T07:45:00.229Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-09-30T17:02:55.217Z"
+    "ultimaActividad": "2026-10-09T02:21:11.427Z"
   },
   {
     "nombre": "aaron",
@@ -158,5 +138,25 @@
     "creadoEn": "2026-09-30T16:23:30.361Z",
     "ultimaExpulsion": null,
     "ultimaActividad": "2026-09-30T17:00:19.562Z"
+  },
+  {
+    "nombre": "Bocchi",
+    "clave": "scrypt:235f84086aee317d13381830c06b60f9:b7625ff21dcbe65ef59a18bdc4e6cb1bfd0ec80297a4a77c5b326cb9d3baf8335af532993b6095fadbf79631ee3f892b75150007af6caa9c88c6d0db85943ccc",
+    "token": "8d328d938eed06d7f3a30638621eabad",
+    "dispositivoId": "DEV-woqnoen7zgamv0c3207",
+    "baneado": false,
+    "motivoBaneo": "",
+    "motivoExpulsion": "",
+    "sinAnuncios": false,
+    "sinAnunciosForzado": false,
+    "nivelPatreon": 0,
+    "patreonId": "",
+    "patreonAccessToken": "",
+    "patreonRefreshToken": "",
+    "patreonVerificadoEn": null,
+    "fotoPerfil": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRxBWeT7ikZNmYL8dC9t-9eXUNCyzaGp4iu9V96f7gJ2g&s=10",
+    "creadoEn": "2026-10-09T02:14:34.167Z",
+    "ultimaExpulsion": "2026-10-09T02:22:48.607Z",
+    "ultimaActividad": "2026-10-09T02:24:31.676Z"
   }
 ]
