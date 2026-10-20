@@ -117,7 +117,7 @@
     "fotoPerfil": "https://imgs.search.brave.com/O6TGMChOUxniaiwZTipOsDOBq4KBokO27iqQOKGowx8/rs:fit:860:0:0:0/g:ce/aHR0cHM6Ly9wcmV2/aWV3LnJlZGQuaXQv/cG9zdC13aGF0LWJv/Y2NoaS10aGUtcm9j/ay1waWN0dXJlLXlv/dS13b3VsZC1wdXQt/aW4teW91ci12MC0z/enF0cGw4OHYya2Ex/LmpwZWc_d2lkdGg9/MTE3MCZmb3JtYXQ9/cGpwZyZhdXRvPXdl/YnAmcz1hN2Y5YTZl/NzJjNDg2ZWIwN2Y2/ODBmZmY0YzczN2Ew/MmI4OTI1NjM5",
     "creadoEn": "2026-09-29T07:45:00.229Z",
     "ultimaExpulsion": null,
-    "ultimaActividad": "2026-10-09T02:21:11.427Z"
+    "ultimaActividad": "2026-10-20T21:19:21.504Z"
   },
   {
     "nombre": "aaron",
@@ -158,5 +158,25 @@
     "creadoEn": "2026-10-09T02:14:34.167Z",
     "ultimaExpulsion": "2026-10-09T02:22:48.607Z",
     "ultimaActividad": "2026-10-09T02:24:31.676Z"
+  },
+  {
+    "nombre": "Diego Coria",
+    "clave": "scrypt:b0eb9b861719f40ea7ef323cc80a6230:e8f4abb16dc757bfc85b6efcd82a26a3b49ec57c7293d78fc2e502e408ba6704dd1b88b1f4f87924fd4e32758b6d8dce9b4b8fc7dd73c8aea1cf68050e5e5904",
+    "token": "f70f4fb07add09adbf4c6d7f6e6885e4",
+    "dispositivoId": "DEV-15bepp76ztemuyk4dys",
+    "baneado": false,
+    "motivoBaneo": "",
+    "motivoExpulsion": "",
+    "sinAnuncios": false,
+    "sinAnunciosForzado": false,
+    "nivelPatreon": 0,
+    "patreonId": "",
+    "patreonAccessToken": "",
+    "patreonRefreshToken": "",
+    "patreonVerificadoEn": null,
+    "fotoPerfil": "",
+    "creadoEn": "2026-10-20T21:18:33.078Z",
+    "ultimaExpulsion": null,
+    "ultimaActividad": "2026-10-20T21:18:42.534Z"
   }
 ]
