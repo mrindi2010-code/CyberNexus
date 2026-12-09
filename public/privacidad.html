@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de Privacidad - {{NOMBRE_SITIO}}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>:root{--primario:{{COLOR_PRIMARIO}};--secundario:{{COLOR_SECUNDARIO}};}</style>
+    <link rel="stylesheet" href="/css/legal.css">
+</head>
+<body>
+    <nav class="legal-nav">
+        <div class="legal-nav-inner">
+            <a href="/" class="legal-nav-brand">
+                <i class="fa-solid fa-satellite-dish"></i> {{NOMBRE_SITIO}}
+            </a>
+            <div class="legal-nav-links">
+                <a href="/privacidad" class="activo">Privacidad</a>
+                <a href="/terminos">Términos</a>
+                <a href="/dmca">DMCA</a>
+            </div>
+        </div>
+    </nav>
+
+    <header class="legal-hero">
+        <h1>Política de Privacidad</h1>
+        <p class="version">Última actualización: diciembre de 2026</p>
+    </header>
+
+    <main class="legal-container">
+        <div class="legal-actions">
+            <button class="legal-btn legal-btn-secundario" id="btn-imprimir">
+                <i class="fa-solid fa-print"></i> Imprimir
+            </button>
+        </div>
+
+        <div class="legal-notice">
+            <p><strong>Compromiso de privacidad:</strong> {{NOMBRE_SITIO}} valora su privacidad. Esta política describe qué información recopilamos, cómo la utilizamos y qué derechos tiene sobre sus datos personales. Al utilizar nuestra Plataforma, usted consiente las prácticas descritas en este documento.</p>
+        </div>
+
+        <section class="legal-section" id="sec1">
+            <h2><span class="legal-section-number">1</span> Información que Recopilamos</h2>
+            <h3>1.1 Información proporcionada por el usuario</h3>
+            <p>Al registrarse o utilizar ciertas funciones de {{NOMBRE_SITIO}}, recopilamos únicamente los datos necesarios para el funcionamiento de la Plataforma:</p>
+            <ul>
+                <li><strong>Nombre de usuario:</strong> Identificador público dentro de la Plataforma.</li>
+                <li><strong>Contraseña:</strong> Se guarda únicamente como hash scrypt con sal aleatoria. Nadie, ni siquiera el Administrador, puede ver su contraseña; el Administrador solo puede asignarle una nueva.</li>
+                <li><strong>Token de sesión:</strong> Generado automáticamente para mantener su sesión activa. En el servidor solo se guarda su huella (SHA-256), nunca el token.</li>
+                <li><strong>Identificador de dispositivo:</strong> Un ID generado localmente en su navegador, usado para medidas anti-abuso y control de sesiones.</li>
+                <li><strong>Comentarios:</strong> Los comentarios y sugerencias que usted publica voluntariamente en la Plataforma.</li>
+                <li><strong>Foto de perfil:</strong> Imagen opcional proporcionada por el usuario (URL o archivo subido).</li>
+                <li><strong>Preferencias:</strong> Efectos visuales y música, guardados solo en su navegador.</li>
+            </ul>
+
+            <h3>1.2 Información de terceros</h3>
+            <p>Si vincula su cuenta de Patreon, recopilamos:</p>
+            <ul>
+                <li>Identificador único de Patreon.</li>
+                                <li>Nivel de suscripción activo y estado de la membresía.</li>
+            </ul>
+            <p>Esta información se obtiene únicamente a través de los mecanismos de autorización OAuth proporcionados por Patreon, con su consentimiento explícito.</p>
+
+            <h3>1.3 Información técnica</h3>
+            <p>De forma automática, nuestros servidores pueden registrar:</p>
+            <ul>
+                <li>Dirección IP, usada solo en memoria y de forma temporal para limitar intentos abusivos; no se guarda.</li>
+                                <li>Marca de tiempo de las solicitudes.</li>
+                            </ul>
+        </section>
+
+        <section class="legal-section" id="sec2">
+            <h2><span class="legal-section-number">2</span> Cómo Utilizamos su Información</h2>
+            <p>La información recopilada se utiliza exclusivamente para los siguientes propósitos:</p>
+            <div class="legal-dl">
+                <div class="legal-dt">Autenticación</div>
+                <div class="legal-dd">Verificar su identidad y mantener su sesión segura.</div>
+                <div class="legal-dt">Personalización</div>
+                <div class="legal-dd">Adaptar la interfaz, idioma y beneficios según sus preferencias y nivel de suscripción.</div>
+                <div class="legal-dt">Comunicación</div>
+                <div class="legal-dd">Enviar notificaciones relevantes sobre cambios en el servicio o su cuenta.</div>
+                <div class="legal-dt">Seguridad</div>
+                <div class="legal-dd">Detectar y prevenir accesos no autorizados, spam o abuso de la Plataforma.</div>
+                <div class="legal-dt">Cumplimiento</div>
+                <div class="legal-dd">Cumplir con obligaciones legales y responder a solicitudes válidas de autoridades.</div>
+            </div>
+        </section>
+
+        <section class="legal-section" id="sec3">
+            <h2><span class="legal-section-number">3</span> Almacenamiento y Seguridad</h2>
+            <h3>3.1 Almacenamiento local</h3>
+            <p>Todos los datos se guardan <strong>cifrados con AES-256-GCM</strong> en un único archivo. Según la configuración del Administrador, ese archivo cifrado se guarda en el disco del servidor, en un repositorio privado de GitHub o en Google Drive. Sin la clave de cifrado, que solo conoce el servidor, el contenido es ilegible. Las imágenes subidas para las tarjetas y perfiles son públicas y no se cifran.</p>
+
+            <h3>3.2 Medidas de seguridad</h3>
+            <p>Implementamos las siguientes medidas para proteger sus datos:</p>
+            <ul>
+                <li><strong>Contraseñas:</strong> hash scrypt con sal aleatoria; no se pueden recuperar ni mostrar.</li>
+                <li><strong>Datos cifrados:</strong> la base de datos completa, los tokens de Patreon y cualquier credencial se guardan cifrados (AES-256-GCM).</li>
+                <li><strong>Tokens de sesión:</strong> Generados criptográficamente; caducan a los 30 días y se revocan al cambiar la contraseña.</li>
+                <li><strong>Control de acceso:</strong> El panel de administración requiere credenciales separadas y está protegido contra accesos no autorizados.</li>
+                <li><strong>Respaldos:</strong> Los respaldos también van cifrados.</li>
+            </ul>
+
+            <h3>3.3 Retención</h3>
+            <p>Conservamos su información mientras su cuenta esté activa. Si solicita la eliminación de su cuenta, sus datos personales serán eliminados dentro de un plazo razonable, salvo aquellos que debamos conservar para cumplir con obligaciones legales.</p>
+        </section>
+
+        <section class="legal-section" id="sec4">
+            <h2><span class="legal-section-number">4</span> Compartición de Información</h2>
+            <p>{{NOMBRE_SITIO}} <strong>no vende, alquila ni comercializa</strong> información personal de sus usuarios con terceros. La información solo puede ser compartida en las siguientes circunstancias:</p>
+            <ul>
+                <li><strong>Con su consentimiento:</strong> Cuando usted autoriza explícitamente la compartición.</li>
+                <li><strong>Proveedores de servicios:</strong> Únicamente Patreon, para la gestión de suscripciones y beneficios asociados.</li>
+                <li><strong>Redes publicitarias:</strong> Al mostrarse anuncios, las redes publicitarias de terceros (por ejemplo, Adsterra) reciben datos técnicos estándar de su navegador (dirección IP, agente de usuario, identificadores de cookies propios) directamente, sin pasar por nuestras bases de datos. Consulte la sección 6 para más detalles.</li>
+                <li><strong>Obligaciones legales:</strong> Cuando sea requerido por ley, orden judicial o proceso legal válido.</li>
+                <li><strong>Protección de derechos:</strong> Para investigar y prevenir actividades fraudulentas o que violen estos Términos.</li>
+            </ul>
+        </section>
+
+        <section class="legal-section" id="sec5">
+            <h2><span class="legal-section-number">5</span> Sus Derechos</h2>
+            <p>Dependiendo de su jurisdicción, usted puede tener los siguientes derechos respecto a sus datos personales:</p>
+            <ul>
+                <li><strong>Acceso:</strong> Solicitar una copia de la información que tenemos sobre usted.</li>
+                <li><strong>Rectificación:</strong> Corregir información inexacta o incompleta.</li>
+                <li><strong>Eliminación:</strong> Solicitar la eliminación de su cuenta y datos asociados.</li>
+                <li><strong>Portabilidad:</strong> Solicitar la exportación de sus datos en formato legible.</li>
+                <li><strong>Oposición:</strong> Oponerse al procesamiento de sus datos para fines específicos.</li>
+            </ul>
+            <p>Para ejercer cualquiera de estos derechos, contacte al Administrador a través de los canales designados en la Plataforma.</p>
+        </section>
+
+        <section class="legal-section" id="sec6">
+            <h2><span class="legal-section-number">6</span> Cookies y Tecnologías Similares</h2>
+            <h3>6.1 Almacenamiento propio</h3>
+            <p>{{NOMBRE_SITIO}} utiliza almacenamiento local del navegador (localStorage) para:</p>
+            <ul>
+                <li>Mantener su sesión activa mediante el token de autenticación.</li>
+                <li>Recordar sus preferencias visuales y de música.</li>
+                <li>Almacenar el identificador de dispositivo generado localmente.</li>
+                <li>Recordar si aceptó el aviso de contenido sensible.</li>
+            </ul>
+
+            <h3>6.2 Cookies de redes publicitarias de terceros</h3>
+            <p>La Plataforma muestra anuncios servidos por <strong>redes publicitarias de terceros</strong> (por ejemplo, Adsterra). Estas redes pueden:</p>
+            <ul>
+                <li>Instalar y leer <strong>cookies propias</strong> en su navegador cuando se muestran sus anuncios.</li>
+                <li>Utilizar identificadores de dispositivo o de navegación para medir impresiones, limitar la frecuencia de anuncios y ofrecer publicidad relevante.</li>
+                <li>Recopilar datos técnicos (dirección IP, agente de usuario, páginas de referencia) conforme a sus propias políticas de privacidad, sobre las cuales {{NOMBRE_SITIO}} no tiene control.</li>
+            </ul>
+            <p>{{NOMBRE_SITIO}} no tiene acceso a las cookies de dichas redes ni comparte con ellas los datos de su cuenta. Los <strong>suscriptores de Patreon con plan activo navegan sin anuncios</strong>, por lo que no se cargan scripts ni cookies publicitarias durante su navegación.</p>
+            <p>Usted puede bloquear o eliminar las cookies de terceros desde la configuración de su navegador; hacerlo no impide el uso de la Plataforma, aunque puede afectar a la correcta visualización de los anuncios.</p>
+        </section>
+
+        <section class="legal-section" id="sec7">
+            <h2><span class="legal-section-number">7</span> Enlaces a Terceros</h2>
+            <p>La Plataforma es un directorio de enlaces a sitios web de terceros: <strong>los enlaces no son propiedad del Administrador</strong> y cada sitio enlazado tiene sus propias políticas. Esta Política de Privacidad no se aplica a dichos sitios ni a las redes publicitarias que sirven anuncios. Le recomendamos revisar las políticas de privacidad de cada sitio externo que visite.</p>
+        </section>
+
+        <section class="legal-section" id="sec8">
+            <h2><span class="legal-section-number">8</span> Cambios a esta Política</h2>
+            <p>Podemos actualizar esta Política de Privacidad periódicamente. Las modificaciones entrarán en vigor en el momento de su publicación en la Plataforma. El uso continuado del servicio después de dichos cambios constituirá su aceptación de la Política revisada.</p>
+        </section>
+
+        <section class="legal-section" id="sec9">
+            <h2><span class="legal-section-number">9</span> Contacto</h2>
+            <p>Para cualquier consulta sobre esta Política de Privacidad o para ejercer sus derechos, contacte al Administrador a través de:</p>
+            <ul>
+                <li>La sección de comentarios del portal.</li>
+                <li>Los canales oficiales de Patreon vinculados a {{NOMBRE_SITIO}}.</li>
+                            </ul>
+        </section>
+    </main>
+
+    <footer class="legal-footer">
+        <div class="legal-footer-links">
+            <a href="/terminos">Términos de Servicio</a>
+            <a href="/privacidad">Política de Privacidad</a>
+            <a href="/dmca">DMCA / Aviso Legal</a>
+        </div>
+        <p>© {{NOMBRE_SITIO}} | Hecho con la plantilla <a href="{{CREDITOS_URL}}" target="_blank" rel="noopener">Cyber Nexus</a> de {{CREDITOS_AUTOR}} | | <a href="/">Volver al portal</a></p>
+    </footer>
+    <script>document.getElementById("btn-imprimir").addEventListener("click", function () { window.print(); });</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "cyber-nexus",
+  "version": "3.0.0",
+  "description": "Plantilla de portal de recursos con panel de administracion, usuarios, comentarios, Patreon y anuncios. Datos cifrados y guardados en GitHub. Lista para Render.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "local": "node start.js",
+    "vincular-google": "node scripts/vincular-google.js"
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "keywords": [
+    "portal",
+    "enlaces",
+    "admin",
+    "patreon",
+    "render",
+    "plantilla"
+  ],
+  "author": "TU_NOMBRE",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.2.1",
+    "nodemailer": "^10.6.5",
+    "qrcode": "^1.5.4"
+  }
+}
