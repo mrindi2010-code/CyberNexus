@@ -3,230 +3,208 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cyber Nexus - Portal de Recursos</title>
-    <!-- NEXUS_INYECCION -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/estilos.css">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128760;</text></svg>">
+    <title>{{NOMBRE_SITIO}} - {{ESLOGAN}}</title>
+    <meta name="description" content="{{ESLOGAN}}">
+    <meta name="theme-color" content="#07080d">
+    <meta name="generator" content="Cyber Nexus - plantilla de {{CREDITOS_AUTOR}} ({{CREDITOS_URL}})">
+    <style>:root{--primario:{{COLOR_PRIMARIO}};--secundario:{{COLOR_SECUNDARIO}};}</style>
+    <!-- NEXUS_CONFIG -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/portal.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128752;</text></svg>">
 </head>
 <body>
-    <div id="efecto-crt" class="crt-overlay"></div>
+    <div id="capa-crt" class="capa-crt oculto" aria-hidden="true"></div>
 
     <header class="cabecera">
         <div class="cabecera-interna">
-            <div class="marca">
-                <div class="marca-icono"><i class="fa-solid fa-satellite-dish"></i></div>
-                <div>
-                    <div class="marca-titulo">CYBER NEXUS</div>
-                    
-                    <a href="/privacidad.html" class="marca-sub enlace-privacidad">
-                        <i class="fa-solid fa-shield-halved"></i> POLITICA DE PRIVACIDAD
-                    </a>
-                </div>
-            </div>
+            <a href="/" class="marca" aria-label="Inicio">
+                <span class="marca-icono"><i id="marca-icono" class="fa-solid fa-satellite-dish"></i></span>
+                <span>
+                    <span id="marca-nombre" class="marca-nombre">{{NOMBRE_SITIO}}</span>
+                    <span id="marca-eslogan" class="marca-eslogan">{{ESLOGAN}}</span>
+                </span>
+            </a>
             <div class="cabecera-acciones">
-                <button id="boton-musica" class="boton boton-pequeno" onclick="alternarMusica()">
-                    <i class="fa-solid fa-music"></i><span id="texto-musica">MUSICA: ON</span>
-                </button>
-                <button id="boton-crt" class="boton boton-pequeno boton-magenta" onclick="alternarCRT()">
-                    <i class="fa-solid fa-tv"></i><span id="texto-crt">CRT: ON</span>
-                </button>
-                <div id="estado-usuario"></div>
+                <button id="btn-musica" class="btn btn-fantasma btn-icono" title="Musica" aria-label="Activar o desactivar musica"><i class="fa-solid fa-music"></i></button>
+                <button id="btn-crt" class="btn btn-fantasma btn-icono" title="Efecto CRT" aria-label="Activar o desactivar efecto CRT"><i class="fa-solid fa-tv"></i></button>
+                <a id="btn-apoyar" class="btn btn-patreon btn-sm oculto" href="#" role="button"><i class="fa-brands fa-patreon"></i><span>Apoyar</span></a>
+                <div id="zona-usuario"></div>
             </div>
         </div>
     </header>
 
+    <div id="zona-anuncio"></div>
+
     <main class="contenedor">
-        <!-- Pantalla de acceso restringido -->
-        <div id="pantalla-bloqueo" class="pantalla-bloqueo oculto">
+        <section class="heroe">
+            <h1 id="heroe-titulo">{{NOMBRE_SITIO}}</h1>
+            <p id="heroe-texto" class="tenue"></p>
+        </section>
+
+        <div id="aviso-cuenta"></div>
+
+        <!-- Acceso restringido -->
+        <section id="bloqueo" class="bloqueo oculto">
             <i class="fa-solid fa-lock"></i>
-            <h3>ACCESO RESTRINGIDO A LA RED</h3>
-            <p id="mensaje-bloqueo">// Identificate para desbloquear los enlaces y comentarios.</p>
-            <button class="boton boton-solido" onclick="abrirModalAuth()">
-                <i class="fa-solid fa-right-to-bracket"></i> ACCEDER / REGISTRARSE
-            </button>
-        </div>
+            <h2>Contenido para miembros</h2>
+            <p id="bloqueo-texto" class="tenue">Inicia sesion o crea una cuenta para ver los enlaces y comentarios.</p>
+            <button class="btn btn-primario" data-accion="entrar"><i class="fa-solid fa-right-to-bracket"></i> Entrar o registrarse</button>
+        </section>
 
-        <!-- Contenido protegido -->
-        <div id="contenido-protegido" class="oculto">
-            <div class="campo">
-                <input type="text" id="buscador" class="entrada" placeholder="BUSCAR ENLACES O RECURSOS..." oninput="filtrarRecursos()">
+        <!-- Contenido -->
+        <section id="contenido" class="oculto">
+            <div class="barra-busqueda">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input id="buscador" type="search" class="entrada" placeholder="Buscar enlaces..." aria-label="Buscar enlaces" autocomplete="off">
+                <span id="resultado-busqueda" class="mudo mini"></span>
             </div>
-            <div id="filtros-categorias" class="grupo-botones" style="margin-bottom: 24px;"></div>
-
-            <div id="rejilla-enlaces" class="rejilla rejilla-3"></div>
-
-            <div style="text-align:center; margin: 30px 0;">
-                <button class="boton boton-pequeno" onclick="abrirModalSolicitud()">
-                    <i class="fa-solid fa-paper-plane"></i> SOLICITAR AGREGAR ENLACE
-                </button>
+            <nav id="filtros" class="filtros" aria-label="Categorias"></nav>
+            <div id="rejilla" class="rejilla-enlaces"></div>
+            <div class="centro" id="zona-sugerir">
+                <button class="btn btn-contorno" data-accion="sugerir"><i class="fa-solid fa-paper-plane"></i> Sugerir un enlace</button>
             </div>
 
-            <section class="seccion" style="margin-top: 48px;">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-comments"></i> Comentarios y sugerencias</h2>
-                    <button class="boton boton-pequeno" onclick="abrirModalComentario()">
-                        <i class="fa-solid fa-plus"></i> Agregar comentario
-                    </button>
+            <section id="seccion-comentarios" class="seccion-comentarios">
+                <div class="fila-entre">
+                    <h2><i class="fa-solid fa-comments"></i> Comentarios</h2>
+                    <span id="total-comentarios" class="mudo pequeno"></span>
                 </div>
-                <div id="lista-comentarios" class="rejilla rejilla-3"></div>
+                <div id="redactor" class="tarjeta redactor oculto">
+                    <textarea id="nuevo-comentario" class="area" rows="3" placeholder="Escribe un comentario o sugerencia..."></textarea>
+                    <div class="fila-entre">
+                        <span id="contador-comentario" class="contador"></span>
+                        <button id="btn-publicar" class="btn btn-primario btn-sm"><i class="fa-solid fa-paper-plane"></i> Publicar</button>
+                    </div>
+                </div>
+                <p id="comentarios-cerrados" class="mudo pequeno oculto">Los comentarios estan desactivados.</p>
+                <div id="lista-comentarios" class="lista-comentarios"></div>
             </section>
-        </div>
+        </section>
     </main>
 
-    <footer style="border-top:1px solid var(--borde); padding:24px 20px; margin-top:40px; text-align:center; font-family:'Share Tech Mono',monospace; font-size:12px; color:var(--texto-mudo);">
-        <div style="display:flex; gap:16px; justify-content:center; flex-wrap:wrap; margin-bottom:12px;">
-            <a href="/terminos.html" style="color:var(--cian); text-decoration:none;">Terminos de Servicio</a>
-            <a href="/privacidad.html" style="color:var(--cian); text-decoration:none;">Politica de Privacidad</a>
-            <a href="/dmca.html" style="color:var(--cian); text-decoration:none;">DMCA / Aviso Legal</a>
-        </div>
-        <p>&copy; 2026 Cyber Nexus. Todos los derechos reservados. El contenido se proporciona por solicitud de usuarios.</p>
+    <footer class="pie">
+        <nav class="pie-enlaces">
+            <a href="/terminos">Terminos</a>
+            <a href="/privacidad">Privacidad</a>
+            <a href="/dmca">DMCA</a>
+        </nav>
+        <p id="pie-texto" class="mudo pequeno"></p>
+        <p class="creditos">Hecho con la plantilla <a href="{{CREDITOS_URL}}" target="_blank" rel="noopener">Cyber Nexus</a> de {{CREDITOS_AUTOR}}</p>
     </footer>
 
-    <!-- MODAL DE AUTENTICACION -->
-    <div id="modal-auth" class="modal-fondo oculto">
+    <!-- ===================== MODALES ===================== -->
+
+    <!-- Acceso -->
+    <div id="modal-acceso" class="modal-fondo oculto" role="dialog" aria-modal="true" aria-labelledby="titulo-acceso">
         <div class="modal">
+            <h3 id="titulo-acceso"><i class="fa-solid fa-user-astronaut"></i> Tu cuenta</h3>
+            <div id="acceso-alerta"></div>
+            <div class="pestanas" role="tablist">
+                <button class="pestana activa" data-pestana="login" role="tab">Iniciar sesion</button>
+                <button class="pestana" data-pestana="registro" role="tab" id="pestana-registro">Crear cuenta</button>
+            </div>
+            <form id="form-login">
+                <div class="campo"><label for="login-nombre">Usuario</label><input id="login-nombre" class="entrada" autocomplete="username" required maxlength="24"></div>
+                <div class="campo"><label for="login-clave">Clave</label><input id="login-clave" type="password" class="entrada" autocomplete="current-password" required maxlength="128"></div>
+                <button class="btn btn-primario btn-bloque" type="submit">Entrar</button>
+            </form>
+            <form id="form-registro" class="oculto">
+                <div class="campo">
+                    <label for="reg-nombre">Usuario</label>
+                    <input id="reg-nombre" class="entrada" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_.\-]{3,24}">
+                    <span class="ayuda">3 a 24 caracteres: letras, numeros, punto, guion o guion bajo.</span>
+                </div>
+                <div class="campo">
+                    <label for="reg-clave">Clave</label>
+                    <input id="reg-clave" type="password" class="entrada" autocomplete="new-password" required minlength="6" maxlength="128">
+                    <span class="ayuda">Minimo 6 caracteres. Se guarda cifrada: nadie puede verla, ni la administracion.</span>
+                </div>
+                <div class="campo" id="campo-pin"><label for="reg-pin">PIN de registro</label><input id="reg-pin" type="password" class="entrada" autocomplete="off" maxlength="64"></div>
+                <button class="btn btn-secundario btn-bloque" type="submit">Crear cuenta</button>
+            </form>
+            <p id="registro-cerrado" class="mudo pequeno oculto">El registro de nuevas cuentas esta cerrado en este momento.</p>
+        </div>
+    </div>
+
+    <!-- Perfil -->
+    <div id="modal-perfil" class="modal-fondo oculto" role="dialog" aria-modal="true">
+        <div class="modal">
+            <h3><i class="fa-solid fa-id-badge"></i> Mi perfil</h3>
             <div class="pestanas">
-                <button id="pestana-login" class="pestana activa" onclick="cambiarPestana('login')">INICIAR SESION</button>
-                <button id="pestana-registro" class="pestana" onclick="cambiarPestana('registro')">REGISTRARSE</button>
+                <button class="pestana activa" data-perfil="foto">Foto</button>
+                <button class="pestana" data-perfil="clave">Clave</button>
+                <button class="pestana" data-perfil="apoyo">Suscripcion</button>
             </div>
-
-            <!-- Alerta de baneo con motivo legible -->
-            <div id="alerta-baneo" class="alerta alerta-error oculto" style="margin-bottom: 16px;">
-                <i class="fa-solid fa-ban"></i>
-                <div style="flex: 1;">
-                    <div class="alerta-titulo">CUENTA Y DISPOSITIVO BANEADOS DE FORMA PERMANENTE</div>
-                    <div>Has sido bloqueado de esta plataforma.</div>
-                    <div id="motivo-baneo-texto" class="alerta-motivo">Motivo: No especificado.</div>
-                </div>
+            <div data-panel-perfil="foto">
+                <div class="fila" style="margin-bottom:14px"><span id="perfil-previa"></span><span class="tenue pequeno">Pega la URL de una imagen (https://...) o dejalo vacio para usar tu inicial.</span></div>
+                <div class="campo"><label for="perfil-foto">URL de la imagen</label><input id="perfil-foto" type="url" class="entrada" placeholder="https://..." maxlength="2048"></div>
+                <div class="modal-acciones"><button id="btn-guardar-foto" class="btn btn-primario">Guardar foto</button></div>
             </div>
-
-            <!-- Alerta de expulsion con motivo legible -->
-            <div id="alerta-expulsion" class="alerta alerta-advertencia oculto" style="margin-bottom: 16px;">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-                <div style="flex: 1;">
-                    <div class="alerta-titulo">SESION CERRADA POR LA ADMINISTRACION</div>
-                    <div>Has sido expulsado del sitio. Puedes volver a iniciar sesion.</div>
-                    <div id="motivo-expulsion-texto" class="alerta-motivo">Motivo: No especificado.</div>
-                </div>
-            </div>
-
-            <form id="formulario-login" onsubmit="ejecutarLogin(event)">
-                <div class="campo">
-                    <label class="etiqueta" for="login-nombre">Nombre de usuario</label>
-                    <input type="text" id="login-nombre" class="entrada" placeholder="NOMBRE DE USUARIO" required>
-                </div>
-                <div class="campo">
-                    <label class="etiqueta" for="login-clave">Clave</label>
-                    <input type="password" id="login-clave" class="entrada" placeholder="CLAVE" required>
-                </div>
-                <button type="submit" class="boton boton-solido boton-bloque">ACCEDER</button>
+            <form data-panel-perfil="clave" id="form-clave" class="oculto">
+                <div class="campo"><label for="clave-actual">Clave actual</label><input id="clave-actual" type="password" class="entrada" autocomplete="current-password" required></div>
+                <div class="campo"><label for="clave-nueva">Clave nueva</label><input id="clave-nueva" type="password" class="entrada" autocomplete="new-password" minlength="6" maxlength="128" required></div>
+                <div class="campo"><label for="clave-repetir">Repite la clave nueva</label><input id="clave-repetir" type="password" class="entrada" autocomplete="new-password" required></div>
+                <div class="modal-acciones"><button class="btn btn-primario" type="submit">Cambiar clave</button></div>
             </form>
+            <div data-panel-perfil="apoyo" class="oculto" id="perfil-apoyo"></div>
+        </div>
+    </div>
 
-            <form id="formulario-registro" class="oculto" onsubmit="ejecutarRegistro(event)">
-                <div class="campo">
-                    <label class="etiqueta" for="reg-nombre">Nombre de usuario</label>
-                    <input type="text" id="reg-nombre" class="entrada" placeholder="NOMBRE DE USUARIO" required>
+    <!-- Sugerir enlace -->
+    <div id="modal-sugerir" class="modal-fondo oculto" role="dialog" aria-modal="true">
+        <div class="modal">
+            <h3><i class="fa-solid fa-paper-plane"></i> Sugerir un enlace</h3>
+            <form id="form-sugerir">
+                <div class="campo"><label for="sug-titulo">Titulo</label><input id="sug-titulo" class="entrada" required maxlength="120"></div>
+                <div class="campo"><label for="sug-url">URL</label><input id="sug-url" type="url" class="entrada" placeholder="https://..." required maxlength="2048"></div>
+                <div class="campo"><label for="sug-categoria">Categoria (opcional)</label><select id="sug-categoria" class="entrada"></select></div>
+                <div class="campo"><label for="sug-desc">Descripcion (opcional)</label><textarea id="sug-desc" class="area" rows="3" maxlength="600"></textarea></div>
+                <div class="modal-acciones">
+                    <button type="button" class="btn btn-fantasma" data-accion="mis-solicitudes"><i class="fa-solid fa-list"></i> Mis solicitudes</button>
+                    <button type="submit" class="btn btn-primario">Enviar</button>
                 </div>
-                <div class="campo">
-                    <label class="etiqueta" for="reg-clave">Clave</label>
-                    <input type="password" id="reg-clave" class="entrada" placeholder="CLAVE" required>
-                </div>
-                <div class="campo">
-                    <label class="etiqueta" for="reg-pin">PIN de registro</label>
-                    <input type="password" id="reg-pin" class="entrada entrada-magenta" placeholder="PIN DE REGISTRO" required>
-                </div>
-                <button type="submit" class="boton boton-solido-magenta boton-bloque">CREAR CUENTA</button>
             </form>
-
-            <div id="error-auth" class="alerta alerta-error oculto" style="margin-top: 14px;">
-                <i class="fa-solid fa-circle-exclamation"></i><span id="error-auth-texto"></span>
-            </div>
-
-            <div class="modal-acciones">
-                <button class="boton boton-neutro" onclick="cerrarModalAuth()">CANCELAR</button>
-            </div>
+            <div id="lista-mis-solicitudes" class="oculto"></div>
         </div>
     </div>
 
-    <!-- MODAL DE COMENTARIO -->
-    <!-- Advertencia de contenido sensible -->
-    <div id="modal-sensible" class="modal-fondo oculto">
-        <div class="modal" style="max-width:480px; border-color: var(--magenta);">
-            <h3 class="modal-titulo acento-magenta"><i class="fa-solid fa-triangle-exclamation"></i> CONTENIDO SENSIBLE</h3>
-            <p class="texto-tenue" style="font-size:14px; line-height:1.6;">
-                La categoria <strong id="sensible-nombre" class="acento-magenta"></strong> puede contener
-                <strong>imagenes fuertes o informacion contundente</strong> que puede resultar sensible
-                o repulsiva para algunas personas.
-            </p>
-            <p class="texto-tenue" style="font-size:14px;">¿Deseas continuar bajo tu propia responsabilidad?</p>
-            <div class="modal-acciones">
-                <button class="boton boton-magenta" onclick="confirmarSensible()"><i class="fa-solid fa-eye"></i> VER CONTENIDO</button>
-                <button class="boton boton-neutro" onclick="cerrarAvisoSensible()">VOLVER</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="modal-comentario" class="modal-fondo oculto">
+    <!-- Editar comentario -->
+    <div id="modal-comentario" class="modal-fondo oculto" role="dialog" aria-modal="true">
         <div class="modal">
-            <h3 id="titulo-modal-comentario" class="modal-titulo">AGREGAR COMENTARIO / SUGERENCIA</h3>
-            <input type="hidden" id="comentario-id" value="">
-            <textarea id="comentario-texto" class="area-texto" rows="4" placeholder="Escribe tu sugerencia o comentario..."></textarea>
+            <h3><i class="fa-solid fa-pen"></i> Editar comentario</h3>
+            <textarea id="editar-comentario" class="area" rows="4"></textarea>
+            <div id="contador-editar" class="contador"></div>
             <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarComentario()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModalComentario()">CANCELAR</button>
+                <button class="btn btn-fantasma" data-cerrar="modal-comentario">Cancelar</button>
+                <button id="btn-guardar-comentario" class="btn btn-primario">Guardar</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL DE SOLICITUD DE ENLACE -->
-    <div id="modal-solicitud" class="modal-fondo oculto">
+    <!-- Contenido sensible -->
+    <div id="modal-sensible" class="modal-fondo oculto" role="dialog" aria-modal="true">
         <div class="modal">
-            <h3 class="modal-titulo"><i class="fa-solid fa-paper-plane"></i> SOLICITAR ENLACE</h3>
-            <div class="campo">
-                <label class="etiqueta" for="solicitud-titulo">Titulo del recurso</label>
-                <input type="text" id="solicitud-titulo" class="entrada" placeholder="Nombre del enlace" required>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="solicitud-url">URL</label>
-                <input type="url" id="solicitud-url" class="entrada" placeholder="https://..." required>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="solicitud-descripcion">Descripcion (opcional)</label>
-                <textarea id="solicitud-descripcion" class="area-texto" rows="2" placeholder="Describe el recurso..."></textarea>
-            </div>
+            <h3><i class="fa-solid fa-triangle-exclamation" style="color:var(--aviso)"></i> Contenido sensible</h3>
+            <p class="tenue">La categoria <strong id="sensible-nombre"></strong> puede contener imagenes fuertes o informacion delicada. ¿Quieres verla bajo tu responsabilidad?</p>
             <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="enviarSolicitud()">ENVIAR SOLICITUD</button>
-                <button class="boton boton-neutro" onclick="cerrarModalSolicitud()">CANCELAR</button>
+                <button class="btn btn-fantasma" data-cerrar="modal-sensible">Volver</button>
+                <button id="btn-ver-sensible" class="btn btn-secundario"><i class="fa-solid fa-eye"></i> Ver contenido</button>
             </div>
         </div>
     </div>
 
-    <!-- MODAL DE FOTO DE PERFIL -->
-    <div id="modal-perfil" class="modal-fondo oculto">
-        <div class="modal">
-            <h3 class="modal-titulo">FOTO DE PERFIL</h3>
-            <div class="flex-centro" style="gap: 14px; margin-bottom: 16px;">
-                <div id="perfil-vista-previa"></div>
-                <p class="texto-tenue" style="font-size: 13px;">Pega la URL de una imagen (https://...) o dejalo vacio para usar tu inicial.</p>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="perfil-url">URL de la imagen</label>
-                <input type="url" id="perfil-url" class="entrada" placeholder="https://ejemplo.com/foto.jpg" oninput="vistaPreviaPerfil()">
-            </div>
-            <div id="seccion-patreon" class="oculto" style="border-top:1px dashed var(--borde); padding-top:14px; margin-top:6px;">
-                <label class="etiqueta"><i class="fa-brands fa-patreon"></i> Suscripcion Patreon</label>
-                <p id="patreon-estado" class="texto-tenue" style="font-size:13px; margin-bottom:10px;"></p>
-                <div id="patreon-acciones" class="grupo-botones"></div>
-            </div>
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarFotoPerfil()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModalPerfil()">CANCELAR</button>
-            </div>
+    <!-- Apoyar / Patreon -->
+    <div id="modal-apoyo" class="modal-fondo oculto" role="dialog" aria-modal="true">
+        <div class="modal modal-ancho">
+            <h3><i class="fa-brands fa-patreon"></i> Apoya el proyecto</h3>
+            <div id="contenido-apoyo"></div>
         </div>
     </div>
 
-    <audio id="reproductor-musica" loop preload="auto"></audio>
+    <audio id="reproductor" loop preload="none"></audio>
+    <script src="/js/comun.js"></script>
     <script src="/js/portal.js"></script>
 </body>
 </html>

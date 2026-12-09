@@ -1,37 +1,30 @@
 {
   "name": "cyber-nexus",
-  "version": "2.0.0",
-  "description": "Portal de recursos con panel de administracion, usuarios, comentarios, musica y monetizacion Monetag. Listo para Render o alojamiento local.",
+  "version": "3.0.0",
+  "description": "Plantilla de portal de recursos con panel de administracion, usuarios, comentarios, Patreon y anuncios. Datos cifrados y guardados en GitHub. Lista para Render.",
   "main": "server.js",
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "local": "node start.js",
+    "vincular-google": "node scripts/vincular-google.js"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.17.0"
   },
   "keywords": [
     "portal",
     "enlaces",
     "admin",
-    "monetag",
-    "render"
+    "patreon",
+    "render",
+    "plantilla"
   ],
+  "author": "TU_NOMBRE",
   "license": "MIT",
   "dependencies": {
-    "@mercuryworkshop/bare-mux": "^2.1.9",
-    "@mercuryworkshop/libcurl-transport": "^1.5.2",
-    "@mercuryworkshop/scramjet": "https://github.com/MercuryWorkshop/scramjet/releases/download/v1.1.0/mercuryworkshop-scramjet-1.1.0.tgz",
-    "@mercuryworkshop/wisp-js": "^0.4.1",
-    "archiver": "^7.0.1",
     "express": "^5.2.1",
-    "fs": "^0.0.1-security",
-    "multer": "^2.4.0",
-    "path": "^0.12.7",
-    "ws": "^8.22.0"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemailer": "^10.6.5",
+    "qrcode": "^1.5.4"
   }
 }

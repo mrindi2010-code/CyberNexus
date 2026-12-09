@@ -1,34 +1,49 @@
 # ============================================================
 #  CYBER NEXUS - Blueprint para Render.com
-#  Este archivo permite deploy automatico en Render.com
+#  New > Blueprint > elige este repositorio.
+#  Render te pedira los valores marcados con "sync: false".
 # ============================================================
 services:
   - type: web
     name: cyber-nexus
     runtime: node
-    buildCommand: npm install
-    startCommand: node server.js
     plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /salud
     envVars:
       - key: NODE_ENV
         value: production
-      - key: ADMIN_USER
+      # Clave de cifrado: Render genera una aleatoria. COPIALA y guardala
+      # en un lugar seguro: sin ella los datos no se pueden leer.
+      - key: DATA_KEY
         generateValue: true
+      - key: ADMIN_USER
+        value: admin
+      # Render genera una clave aleatoria: la ves en Environment.
       - key: ADMIN_PASS
         generateValue: true
+      # Repositorio PRIVADO donde se guardan los datos cifrados
+      - key: GITHUB_OWNER
+        sync: false
+      - key: GITHUB_REPO
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_BRANCH
+        value: main
+      # Google Drive (STORAGE=drive) y correo de verificacion. Opcionales
+      - key: STORAGE
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REFRESH_TOKEN
+        sync: false
+      - key: GOOGLE_GMAIL
+        sync: false
       - key: PIN_REGISTRO
-        generateValue: true
-      - key: PATREON_CLIENT_ID
         sync: false
-      - key: PATREON_CLIENT_SECRET
-        sync: false
-      - key: PATREON_CREATOR_ACCESS_TOKEN
-        sync: false
-      - key: ADS_BANNER_SCRIPT
-        sync: false
-      - key: ADS_BANNER_URL
-        sync: false
-      - key: ADS_BANNER_LINK
-        sync: false
-      - key: ADS_DIRECT_LINK
+      - key: PUBLIC_URL
         sync: false

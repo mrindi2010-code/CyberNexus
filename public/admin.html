@@ -3,516 +3,69 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cyber Nexus - Panel de Administracion</title>
-    <!-- NEXUS_INYECCION -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/estilos.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <meta name="robots" content="noindex, nofollow">
+    <title>Panel de administracion - {{NOMBRE_SITIO}}</title>
+    <style>:root{--primario:{{COLOR_PRIMARIO}};--secundario:{{COLOR_SECUNDARIO}};}</style>
+    <!-- NEXUS_CONFIG -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/admin.css">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#128737;</text></svg>">
 </head>
 <body>
+    <!-- Acceso del administrador -->
+    <div id="pantalla-login" class="pantalla-login">
+        <form id="form-login-admin" class="tarjeta login-caja">
+            <div class="login-logo"><i class="fa-solid fa-user-shield"></i></div>
+            <h1>Panel de administracion</h1>
+            <p class="mudo pequeno">{{NOMBRE_SITIO}}</p>
+            <div id="login-error"></div>
+            <div class="campo"><label for="admin-usuario">Usuario</label><input id="admin-usuario" class="entrada" autocomplete="username" required></div>
+            <div class="campo"><label for="admin-clave">Clave</label><input id="admin-clave" type="password" class="entrada" autocomplete="current-password" required></div>
+            <button class="btn btn-primario btn-bloque" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Entrar</button>
+            <p class="creditos" style="margin-top:18px;text-align:center">Plantilla <a href="{{CREDITOS_URL}}" target="_blank" rel="noopener">Cyber Nexus</a> de {{CREDITOS_AUTOR}}</p>
+        </form>
+        <form id="form-2fa" class="tarjeta login-caja oculto">
+            <div class="login-logo"><i class="fa-solid fa-shield-halved"></i></div>
+            <h1>Verificacion en 2 pasos</h1>
+            <p id="texto-2fa" class="mudo pequeno"></p>
+            <div id="error-2fa"></div>
+            <div class="campo"><label for="admin-codigo">Codigo</label><input id="admin-codigo" class="entrada" autocomplete="one-time-code" maxlength="20" required></div>
+            <button class="btn btn-primario btn-bloque" type="submit"><i class="fa-solid fa-check"></i> Verificar</button>
+            <button id="btn-volver" class="btn btn-fantasma btn-sm btn-bloque" type="button" style="margin-top:8px">Volver</button>
+        </form>
+    </div>
 
-    <!-- PANTALLA DE ACCESO DEL ADMINISTRADOR -->
-    <div id="pantalla-acceso" class="modal-fondo">
-        <div class="modal modal-magenta">
-            <h2 class="modal-titulo" style="text-align:center; font-size:17px;">
-                <i class="fa-solid fa-user-shield"></i> PANEL DE CONTROL
-            </h2>
-            <form onsubmit="autenticarAdmin(event)">
-                <div class="campo">
-                    <label class="etiqueta" for="admin-usuario">Usuario administrador</label>
-                    <input type="text" id="admin-usuario" class="entrada entrada-magenta" placeholder="USUARIO ADMIN" autocomplete="username" required>
+    <!-- Panel -->
+    <div id="panel" class="panel oculto">
+        <aside id="lateral" class="lateral">
+            <div class="lateral-marca">
+                <span class="marca-icono"><i class="fa-solid fa-gauge-high"></i></span>
+                <div>
+                    <div class="lateral-titulo">{{NOMBRE_SITIO}}</div>
+                    <div class="mini mudo">Administracion</div>
                 </div>
-                <div class="campo">
-                    <label class="etiqueta" for="admin-clave">Clave administrador</label>
-                    <input type="password" id="admin-clave" class="entrada entrada-magenta" placeholder="CLAVE ADMIN" autocomplete="current-password" required>
-                </div>
-                <button type="submit" class="boton boton-solido-magenta boton-bloque">INGRESAR</button>
-            </form>
-            <div id="error-acceso" class="alerta alerta-error oculto" style="margin-top: 14px;">
-                <i class="fa-solid fa-circle-exclamation"></i><span>USUARIO O CLAVE INCORRECTOS</span>
             </div>
-            <p class="texto-mudo texto-mono" style="font-size: 11px; text-align:center; margin-top: 14px;">
-                // Se configuran con ADMIN_USER y ADMIN_PASS en el servidor
-            </p>
+            <nav id="menu" class="menu"></nav>
+            <div class="lateral-pie">
+                <a class="btn btn-fantasma btn-sm btn-bloque" href="/" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> Ver el portal</a>
+                <button id="btn-salir" class="btn btn-fantasma btn-sm btn-bloque"><i class="fa-solid fa-right-from-bracket"></i> Salir</button>
+                <p class="creditos">Plantilla <a href="{{CREDITOS_URL}}" target="_blank" rel="noopener">Cyber Nexus</a><br>de {{CREDITOS_AUTOR}}</p>
+            </div>
+        </aside>
+        <div class="principal">
+            <header class="barra-superior">
+                <button id="btn-menu" class="btn btn-fantasma btn-icono movil" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+                <h1 id="titulo-seccion">Escritorio</h1>
+                <div class="fila">
+                    <span id="estado-guardado" class="estado-guardado" title="Estado del guardado de datos"></span>
+                </div>
+            </header>
+            <main id="vista" class="vista"></main>
         </div>
     </div>
 
-    <!-- PANEL PRINCIPAL -->
-    <div id="panel-principal" class="oculto">
-        <header class="cabecera">
-            <div class="cabecera-interna">
-                <div class="marca acento-admin">
-                    <div class="marca-icono acento-admin"><i class="fa-solid fa-gauge-high"></i></div>
-                    <div>
-                        <div class="marca-titulo acento-admin">NEXUS // ADMIN</div>
-                        
-                    </div>
-                </div>
-                <div class="cabecera-acciones">
-                    <button class="boton boton-pequeno" onclick="descargarRespaldoZip()">
-                        <i class="fa-solid fa-file-zipper"></i> RESPALDO ZIP
-                    </button>
-                    <label class="boton boton-pequeno">
-                        <i class="fa-solid fa-upload"></i> RESTAURAR DB
-                        <input type="file" accept=".json" class="oculto" onchange="importarArchivo('/api/admin/importar-db', event)">
-                    </label>
-                    <button class="boton boton-pequeno boton-verde" onclick="sincronizarRepo()">
-                        <i class="fa-solid fa-code-branch"></i> SYNC REPO
-                    </button>
-                    <button class="boton boton-pequeno boton-magenta" onclick="cerrarSesionAdmin()">
-                        <i class="fa-solid fa-right-from-bracket"></i> SALIR
-                    </button>
-                </div>
-            </div>
-        </header>
-
-        <main class="contenedor">
-
-            <!-- ESTADISTICAS Y GRAFICA DE CLICS -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-chart-line"></i> Estadisticas y clics</h2>
-                    <div class="grupo-botones" style="border:none;padding:0;">
-                        <button class="boton boton-pequeno boton-neutro" onclick="cargarEstadisticas(true)">
-                            <i class="fa-solid fa-rotate"></i> ACTUALIZAR
-                        </button>
-                    </div>
-                </div>
-                <div id="resumen-rejilla" class="resumen-rejilla" style="margin-bottom: 18px;"></div>
-                <div id="selector-rango" class="selector-rango">
-                    <button class="boton-rango" data-rango="hoy" onclick="cambiarRango('hoy')">HOY</button>
-                    <button class="boton-rango activo" data-rango="semana" onclick="cambiarRango('semana')">7 DIAS</button>
-                    <button class="boton-rango" data-rango="mes" onclick="cambiarRango('mes')">30 DIAS</button>
-                    <button class="boton-rango" data-rango="ano" onclick="cambiarRango('ano')">1 ANO</button>
-                    <button class="boton-rango" data-rango="todo" onclick="cambiarRango('todo')">TODO</button>
-                </div>
-                <div id="grafica-resumen-rango" class="grafica-resumen-rango"></div>
-                <div class="grafica-contenedor">
-                    <canvas id="grafica-ganancias"></canvas>
-                </div>
-                <p id="nota-ads" class="texto-mudo texto-mono" style="font-size: 11px; margin-top: 10px;"></p>
-            </section>
-
-            <!-- CONFIGURACION: MUSICA + MODO -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-sliders"></i> Configuracion del portal</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalMusica()">
-                            <i class="fa-solid fa-music"></i> MUSICA
-                        </button>
-                    </div>
-                </div>
-                <div id="resumen-config" class="resumen-rejilla"></div>
-            </section>
-
-            <!-- ANUNCIOS CONFIGURABLES -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-bullhorn"></i> Anuncios</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalAnuncios()">
-                            <i class="fa-solid fa-gear"></i> CONFIGURAR
-                        </button>
-                    </div>
-                </div>
-                <p class="texto-mudo texto-mono" style="font-size:11px; margin-bottom:14px;">
-                    // Configura un banner superior y un direct link. Los usuarios con Patreon activo no veran los anuncios. Puedes usar Adsterra, PropellerAds, PopAds o cualquier red de anuncios.
-                </p>
-                <div id="resumen-anuncios" class="resumen-rejilla"></div>
-            </section>
-
-            <!-- TIERS DE PATREON -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-brands fa-patreon"></i> Planes de Patreon activos</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno" id="btn-actualizar-patreon" onclick="actualizarTiersPatreon()">
-                            <i class="fa-solid fa-rotate"></i> ACTUALIZAR DESDE PATREON
-                        </button>
-                        <button class="boton boton-pequeno" onclick="cargarPatreonTiers()">
-                            <i class="fa-solid fa-rotate"></i> RECARGAR
-                        </button>
-                    </div>
-                </div>
-                <p class="texto-mudo texto-mono" style="font-size:11px; margin-bottom:14px;">
-                    // Estos son los tiers reales de tu cuenta de Patreon. Se actualizan automaticamente desde la API. Configura aqui la imagen, mensaje y beneficios que vera cada suscriptor.
-                </p>
-                <div id="rejilla-patreon-tiers" class="rejilla rejilla-3"></div>
-            </section>
-
-            <!-- SOLICITUDES DE ENLACES -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-inbox"></i> Solicitudes de enlaces <span id="badge-solicitudes" class="badge-estado" style="display:none;background:#ffd700;color:#000;">0</span></h2>
-                    <button class="boton boton-pequeno" onclick="cargarSolicitudes()">
-                        <i class="fa-solid fa-rotate"></i> ACTUALIZAR
-                    </button>
-                </div>
-                <div id="rejilla-solicitudes" class="rejilla rejilla-2"></div>
-            </section>
-
-            <!-- CLOUD VMs -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-cloud"></i> Cloud VMs</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalCloudVM()">
-                            <i class="fa-solid fa-plus"></i> NUEVA VM
-                        </button>
-                        <button class="boton boton-pequeno" onclick="cargarCloudVMs()">
-                            <i class="fa-solid fa-rotate"></i> ACTUALIZAR
-                        </button>
-                    </div>
-                </div>
-                <div id="rejilla-cloudvms" class="rejilla rejilla-2"></div>
-            </section>
-
-            <!-- CATEGORIAS -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-folder-tree"></i> Categorias</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno" onclick="exportarParcial('categorias')">
-                            <i class="fa-solid fa-file-export"></i> EXPORTAR
-                        </button>
-                        <label class="boton boton-pequeno">
-                            <i class="fa-solid fa-file-import"></i> IMPORTAR
-                            <input type="file" accept=".json" class="oculto" onchange="importarParcial('categorias', event)">
-                        </label>
-                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalCategoria()">
-                            <i class="fa-solid fa-plus"></i> NUEVA
-                        </button>
-                    </div>
-                </div>
-                <div id="rejilla-categorias" class="rejilla rejilla-3"></div>
-            </section>
-
-            <!-- ENLACES -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-link"></i> Enlaces</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno" onclick="exportarParcial('enlaces')">
-                            <i class="fa-solid fa-file-export"></i> EXPORTAR
-                        </button>
-                        <label class="boton boton-pequeno">
-                            <i class="fa-solid fa-file-import"></i> IMPORTAR
-                            <input type="file" accept=".json" class="oculto" onchange="importarParcial('enlaces', event)">
-                        </label>
-                        <button class="boton boton-pequeno boton-solido" onclick="prepararModalEnlace()">
-                            <i class="fa-solid fa-plus"></i> NUEVO
-                        </button>
-                    </div>
-                </div>
-                <div id="rejilla-enlaces" class="rejilla rejilla-3"></div>
-            </section>
-
-            <!-- COMENTARIOS -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo"><i class="fa-solid fa-comments"></i> Comentarios</h2>
-                </div>
-                <div id="rejilla-comentarios" class="rejilla rejilla-2"></div>
-            </section>
-
-            <!-- USUARIOS -->
-            <section class="seccion">
-                <div class="seccion-cabecera">
-                    <h2 class="seccion-titulo acento-magenta"><i class="fa-solid fa-users"></i> Control de usuarios</h2>
-                    <div class="grupo-botones">
-                        <button class="boton boton-pequeno" onclick="exportarParcial('usuarios')">
-                            <i class="fa-solid fa-file-export"></i> EXPORTAR
-                        </button>
-                        <label class="boton boton-pequeno boton-magenta">
-                            <i class="fa-solid fa-user-plus"></i> IMPORTAR
-                            <input type="file" accept=".json" class="oculto" onchange="importarParcial('usuarios', event)">
-                        </label>
-                    </div>
-                </div>
-                <div id="lista-usuarios"></div>
-            </section>
-        </main>
-    </div>
-
-    <!-- MODAL CATEGORIA -->
-    <div id="modal-categoria" class="modal-fondo oculto">
-        <div class="modal">
-            <h3 id="titulo-modal-categoria" class="modal-titulo">NUEVA CATEGORIA</h3>
-            <input type="hidden" id="categoria-indice">
-            <div class="campo">
-                <label class="etiqueta" for="categoria-nombre">Nombre</label>
-                <input type="text" id="categoria-nombre" class="entrada" placeholder="Nombre de la categoria">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="categoria-icono">Icono FontAwesome</label>
-                <input type="text" id="categoria-icono" class="entrada" placeholder="fa-solid fa-gamepad">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="categoria-color">Color</label>
-                <input type="color" id="categoria-color" class="entrada-color" value="#00e5ff">
-            </div>
-            <div class="campo">
-                <label class="flex-centro" style="gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="categoria-sensible" class="casilla">
-                    <span class="texto-tenue" style="font-size: 13px;"><i class="fa-solid fa-triangle-exclamation acento-magenta"></i> Contenido sensible: oculta por defecto y pide confirmacion antes de mostrarla</span>
-                </label>
-            </div>
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarCategoria()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-categoria')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL ENLACE -->
-    <div id="modal-enlace" class="modal-fondo oculto">
-        <div class="modal modal-ancho">
-            <h3 id="titulo-modal-enlace" class="modal-titulo">NUEVO ENLACE</h3>
-            <input type="hidden" id="enlace-indice">
-            <div class="campo">
-                <label class="etiqueta" for="enlace-titulo">Titulo</label>
-                <input type="text" id="enlace-titulo" class="entrada" placeholder="Titulo del enlace">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="enlace-url">URL de destino</label>
-                <input type="url" id="enlace-url" class="entrada" placeholder="https://...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="enlace-vista-previa">URL de imagen de vista previa</label>
-                <input type="url" id="enlace-vista-previa" class="entrada" placeholder="https://..." oninput="actualizarVistaPreviaModal()">
-                <div id="contenedor-previa" class="tarjeta-vista-previa" style="height:150px; margin-top:8px; cursor:crosshair; position:relative;" title="Haz clic sobre la imagen para fijar el punto focal del banner">
-                    <span class="texto-mudo texto-mono" style="font-size:11px;">SIN IMAGEN DE VISTA PREVIA</span>
-                </div>
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:6px;">
-                    // ENCUADRE: haz clic sobre la imagen para elegir el punto focal del banner
-                </p>
-                <input type="hidden" id="enlace-encuadre-x" value="50">
-                <input type="hidden" id="enlace-encuadre-y" value="50">
-                <div style="display:flex; gap:16px; margin-top:10px;">
-                    <div style="flex:1;">
-                        <label class="etiqueta" for="enlace-focal-x">Encuadre horizontal (X)</label>
-                        <input type="range" id="enlace-focal-x" min="0" max="100" step="1" value="50" style="width:100%; accent-color:var(--magenta);" oninput="actualizarEncuadreDesdeControles()">
-                    </div>
-                    <div style="flex:1;">
-                        <label class="etiqueta" for="enlace-focal-y">Encuadre vertical (Y)</label>
-                        <input type="range" id="enlace-focal-y" min="0" max="100" step="1" value="50" style="width:100%; accent-color:var(--magenta);" oninput="actualizarEncuadreDesdeControles()">
-                    </div>
-                </div>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="enlace-ajuste">Modo de ajuste de la imagen</label>
-                <select id="enlace-ajuste" class="entrada" onchange="actualizarVistaPreviaModal()">
-                    <option value="cover">CUBRIR (recorta para llenar)</option>
-                    <option value="contain">CONTENER (imagen completa)</option>
-                    <option value="fill">RELLENAR (estira)</option>
-                </select>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="enlace-descripcion">Descripcion</label>
-                <textarea id="enlace-descripcion" class="area-texto" rows="2" placeholder="Descripcion breve"></textarea>
-            </div>
-            <div class="campo">
-                <label class="etiqueta">Categorias (puedes elegir varias)</label>
-                <div id="enlace-categorias" class="grupo-categorias"></div>
-            </div>
-            <div class="campo">
-                <label class="flex-centro" style="gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="enlace-usar-color-categoria" class="casilla" onchange="alternarColorPersonalizado()">
-                    <span class="texto-tenue" style="font-size: 13px;">Usar el color de la categoria</span>
-                </label>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="enlace-tier">Tier requerido para desbloquear</label>
-                <select id="enlace-tier" class="entrada">
-                    <option value="0">Tier 0 - Acceso libre</option>
-                    <option value="1">Tier 1 - Basico</option>
-                    <option value="2">Tier 2 - Fanatico</option>
-                    <option value="3">Tier 3 - Fundador</option>
-                    <option value="4">Tier 4 - Elite</option>
-                    <option value="5">Tier 5 - VIP</option>
-                </select>
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">// El tier determina a partir de que nivel de suscripcion se desbloquea este enlace</p>
-            </div>
-            <div class="campo">
-                <label class="flex-centro" style="gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="enlace-premium" class="casilla">
-                    <span style="font-size: 13px; color: #ffb300;"><i class="fa-solid fa-star"></i> Enlace PREMIUM (mostrar badge/corona en tarjeta)</span>
-                </label>
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">// El bool premium controla visualmente si se muestra como exclusivo, independiente del tier</p>
-            </div>
-            <div class="campo" id="contenedor-color-personalizado">
-                <label class="etiqueta" for="enlace-color">Color personalizado</label>
-                <input type="color" id="enlace-color" class="entrada-color" value="#00e5ff">
-            </div>
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarEnlace()">GUARDAR ENLACE</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-enlace')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL COMENTARIO -->
-    <div id="modal-comentario" class="modal-fondo oculto">
-        <div class="modal modal-magenta">
-            <h3 class="modal-titulo">EDITAR COMENTARIO</h3>
-            <input type="hidden" id="comentario-id">
-            <textarea id="comentario-texto" class="area-texto" rows="4"></textarea>
-            <div class="modal-acciones">
-                <button class="boton boton-solido-magenta" onclick="guardarComentario()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-comentario')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL MUSICA -->
-    <div id="modal-musica" class="modal-fondo oculto">
-        <div class="modal">
-            <h3 class="modal-titulo"><i class="fa-solid fa-music"></i> CONFIGURAR MUSICA</h3>
-            <div class="campo">
-                <label class="etiqueta" for="musica-url">URL del archivo de musica</label>
-                <input type="url" id="musica-url" class="entrada" placeholder="/musica/fondo.mp3 o URL externa">
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
-                    // En modo local: sube MP3 a public/musica/ | En Render: usa una URL externa
-                </p>
-            </div>
-            <div class="campo">
-                <label class="flex-centro" style="gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="musica-activa" class="casilla">
-                    <span class="texto-tenue" style="font-size: 13px;">Musica activa al cargar el portal</span>
-                </label>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="musica-volumen">Volumen inicial</label>
-                <input type="range" id="musica-volumen" min="0" max="100" step="1" value="50" style="width:100%; accent-color:var(--magenta);">
-            </div>
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarMusica()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-musica')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL ANUNCIOS -->
-    <div id="modal-anuncios" class="modal-fondo oculto">
-        <div class="modal">
-            <h3 class="modal-titulo"><i class="fa-solid fa-bullhorn"></i> CONFIGURAR ANUNCIOS</h3>
-            <p class="texto-mudo texto-mono" style="font-size:11px; margin-bottom:12px;">
-                // Los usuarios con Patreon activo no veran estos anuncios.
-            </p>
-
-            <h4 style="color:var(--magenta);font-size:13px;margin:16px 0 8px;border-bottom:1px solid var(--borde);padding-bottom:6px;">
-                <i class="fa-solid fa-code"></i> Banner con Script (Adsterra, etc.)
-            </h4>
-            <div class="campo">
-                <label class="etiqueta" for="ads-banner-script">Codigo HTML/Script del banner</label>
-                <textarea id="ads-banner-script" class="area-texto" rows="5" placeholder="Pega aqui el codigo <script> de tu red de anuncios..."></textarea>
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
-                    // Si pones un script aqui, se usara ESTE en vez del banner por imagen. Pega el codigo completo que te da Adsterra.
-                </p>
-            </div>
-
-            <h4 style="color:var(--magenta);font-size:13px;margin:16px 0 8px;border-bottom:1px solid var(--borde);padding-bottom:6px;">
-                <i class="fa-solid fa-image"></i> Banner por Imagen (alternativa)
-            </h4>
-            <div class="campo">
-                <label class="etiqueta" for="ads-banner-url">URL del banner (imagen)</label>
-                <input type="url" id="ads-banner-url" class="entrada" placeholder="Ej: https://i.imgur.com/tubanner.jpg">
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
-                    // Solo si NO usas script. Tamano recomendado: 728x90 px.
-                </p>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="ads-banner-link">Link de destino del banner</label>
-                <input type="url" id="ads-banner-link" class="entrada" placeholder="Ej: https://youradsterralink.com/...">
-            </div>
-
-            <h4 style="color:var(--magenta);font-size:13px;margin:16px 0 8px;border-bottom:1px solid var(--borde);padding-bottom:6px;">
-                <i class="fa-solid fa-link"></i> Direct Link / Smart Link
-            </h4>
-            <div class="campo">
-                <label class="etiqueta" for="ads-direct-link">Direct Link (se abre antes del recurso)</label>
-                <input type="url" id="ads-direct-link" class="entrada" placeholder="Ej: https://youradsterralink.com/...">
-                <p class="texto-mudo texto-mono" style="font-size:10px; margin-top:4px;">
-                    // Se abre en nueva pestana antes de ir al enlace. Usa tu Smart Link de Adsterra.
-                </p>
-            </div>
-
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarAnuncios()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-anuncios')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL CLOUD VM -->
-    <div id="modal-cloudvm" class="modal-fondo oculto">
-        <div class="modal">
-            <h3 class="modal-titulo"><i class="fa-solid fa-cloud"></i> NUEVA / EDITAR VM</h3>
-            <input type="hidden" id="cloudvm-id">
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-nombre">Nombre / Alias</label>
-                <input type="text" id="cloudvm-nombre" class="entrada" placeholder="e.g. NekoVoid-01">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-tipo">Tipo / Proveedor</label>
-                <select id="cloudvm-tipo" class="entrada">
-                    <option value="local">Local / Port Forwarding</option>
-                    <option value="aws">Amazon Web Services (AWS)</option>
-                    <option value="gcp">Google Cloud Platform</option>
-                    <option value="azure">Microsoft Azure</option>
-                    <option value="digitalocean">DigitalOcean</option>
-                    <option value="linode">Linode / Akamai</option>
-                    <option value="vultr">Vultr</option>
-                    <option value="otro">Otro</option>
-                </select>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-ip">IP / Host</label>
-                <input type="text" id="cloudvm-ip" class="entrada" placeholder="192.168.1.1 o ec2-xx-xx.compute.amazonaws.com">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-puerto">Puerto SSH</label>
-                <input type="number" id="cloudvm-puerto" class="entrada" placeholder="22" value="22">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-usuario">Usuario SSH</label>
-                <input type="text" id="cloudvm-usuario" class="entrada" placeholder="root, ubuntu, ec2-user...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-clave">Contrasena / Clave privada</label>
-                <input type="password" id="cloudvm-clave" class="entrada" placeholder="contrasena o contenido de .pem">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-panel">URL del panel (opcional)</label>
-                <input type="url" id="cloudvm-panel" class="entrada" placeholder="https://...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-region">Region (AWS/GCP/Azure)</label>
-                <input type="text" id="cloudvm-region" class="entrada" placeholder="us-east-1, europe-west1...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-keypair">Key Pair (AWS/GCP)</label>
-                <input type="text" id="cloudvm-keypair" class="entrada" placeholder="nombre-del-keypair">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" for="cloudvm-notas">Notas</label>
-                <textarea id="cloudvm-notas" class="area-texto" rows="2" placeholder="Especificaciones, uso, comandos utiles..."></textarea>
-            </div>
-            <div class="campo">
-                <label class="flex-centro" style="gap: 8px; cursor: pointer;">
-                    <input type="checkbox" id="cloudvm-activa" class="casilla" checked>
-                    <span class="texto-tenue" style="font-size: 13px;">Activa</span>
-                </label>
-            </div>
-            <div class="modal-acciones">
-                <button class="boton boton-solido" onclick="guardarCloudVM()">GUARDAR</button>
-                <button class="boton boton-neutro" onclick="cerrarModal('modal-cloudvm')">CANCELAR</button>
-            </div>
-        </div>
-    </div>
-
+    <script src="/js/comun.js"></script>
     <script src="/js/admin.js"></script>
 </body>
 </html>

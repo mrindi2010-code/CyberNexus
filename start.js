@@ -1,108 +1,64 @@
 #!/usr/bin/env node
 // ============================================================
-//  CYBER NEXUS - SCRIPT DE INICIO LOCAL
-//  Ejecuta el servidor local sin dependencias externas
+//  CYBER NEXUS - Arranque local comodo  (npm run local)
+//  Instala dependencias si faltan, arranca el servidor y muestra
+//  las direcciones de acceso desde este equipo y desde tu red.
 // ============================================================
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const CYAN = '\x1b[36m';
-const MAGENTA = '\x1b[35m';
-const GREEN = '\x1b[32m';
-const YELLOW = '\x1b[33m';
-const RESET = '\x1b[0m';
-const BOLD = '\x1b[1m';
+const C = { cian: '\x1b[36m', mag: '\x1b[35m', verde: '\x1b[32m', amarillo: '\x1b[33m', neg: '\x1b[1m', fin: '\x1b[0m' };
+const puerto = process.env.PORT || leerPuertoEnv() || 3000;
 
-function banner() {
-    console.log(`${MAGENTA}
-   ____      _                  _   _            
-  / ___|   _| |__  _ __   ___  | \ | | _____   __
- / / | | | | '_ \| '_ \ / _ \ |  \| |/ _ \ \ / /
-| |__| |_| | |_) | | | |  __/ | |\  |  __/\ V / 
- \____\__, |_.__/|_| |_|\___| |_| \_|\___| \_/  
-      |___/                                       
-${RESET}${CYAN}        SERVIDOR LOCAL - CYBER NEXUS${RESET}
-`);
+function leerPuertoEnv() {
+    try {
+        const m = fs.readFileSync(path.join(__dirname, '.env'), 'utf8').match(/^\s*PORT\s*=\s*(\d+)/m);
+        return m ? m[1] : null;
+    } catch (e) { return null; }
 }
 
-function getLocalIPs() {
-    const nets = os.networkInterfaces();
+function ipsLocales() {
     const ips = [];
-    for (const name of Object.keys(nets)) {
-        for (const net of nets[name]) {
-            if (net.family === 'IPv4' && !net.internal) {
-                ips.push({ name, address: net.address });
-            }
-        }
+    for (const [nombre, lista] of Object.entries(os.networkInterfaces())) {
+        for (const red of lista || []) if (red.family === 'IPv4' && !red.internal) ips.push({ nombre, ip: red.address });
     }
     return ips;
 }
 
 async function main() {
-    banner();
-
-    if (!fs.existsSync(path.join(__dirname, 'server.js'))) {
-        console.log(`${MAGENTA}[ERROR] No se encuentra server.js${RESET}`);
-        process.exit(1);
-    }
-
-    const nodeModulesExist = fs.existsSync(path.join(__dirname, 'node_modules'));
-    if (!nodeModulesExist) {
-        console.log(`${YELLOW}[INFO] Instalando dependencias...${RESET}`);
-        await new Promise((resolve) => {
-            const npm = spawn('npm', ['install'], { cwd: __dirname, stdio: 'inherit' });
-            npm.on('close', resolve);
+    console.log(`${C.mag}${C.neg}\n  CYBER NEXUS${C.fin}${C.cian}  ·  servidor local\n${C.fin}`);
+    const dependencias = Object.keys(require('./package.json').dependencies);
+    if (dependencias.some(d => !fs.existsSync(path.join(__dirname, 'node_modules', d)))) {
+        console.log(`${C.amarillo}Instalando dependencias...${C.fin}`);
+        await new Promise((ok, mal) => {
+            const npm = spawn(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['install'], { cwd: __dirname, stdio: 'inherit', shell: process.platform === 'win32' });
+            npm.on('close', c => (c === 0 ? ok() : mal(new Error('npm install fallo'))));
         });
     }
 
-    console.log(`${CYAN}[INFO] Iniciando Cyber Nexus...${RESET}\n`);
-
-    const server = spawn('node', ['server.js'], {
-        cwd: __dirname,
-        stdio: 'inherit'
-    });
-
-    server.on('error', (err) => {
-        console.error(`${MAGENTA}[ERROR] ${err.message}${RESET}`);
-        process.exit(1);
-    });
-
-    // Esperar un momento y mostrar info de acceso
-    setTimeout(() => {
-        console.log(`\n${GREEN}${BOLD}========================================${RESET}`);
-        console.log(`${GREEN}  SERVIDOR LOCAL INICIADO${RESET}`);
-        console.log(`${GREEN}${BOLD}========================================${RESET}\n`);
-
-        console.log(`${CYAN}Accede desde esta PC:${RESET}`);
-        console.log(`  ${BOLD}http://localhost:3000${RESET}          (Portal)`);
-        console.log(`  ${BOLD}http://localhost:3000/admin${RESET}    (Panel Admin)\n`);
-
-        const ips = getLocalIPs();
-        if (ips.length > 0) {
-            console.log(`${CYAN}Accede desde tu red local (otros dispositivos):${RESET}`);
-            ips.forEach(ip => {
-                console.log(`  http://${ip.address}:3000          (${ip.name})`);
-            });
-            console.log('');
+    const servidor = spawn(process.execPath, ['server.js'], { cwd: __dirname, stdio: ['inherit', 'pipe', 'inherit'] });
+    let mostrado = false;
+    servidor.stdout.on('data', d => {
+        process.stdout.write(d);
+        if (mostrado || !String(d).includes('En linea en el puerto')) return;
+        mostrado = true;
+        console.log(`\n${C.verde}${C.neg}  Listo${C.fin}`);
+        console.log(`  Portal:  ${C.neg}http://localhost:${puerto}${C.fin}`);
+        console.log(`  Panel:   ${C.neg}http://localhost:${puerto}/admin${C.fin}`);
+        const ips = ipsLocales();
+        if (ips.length) {
+            console.log(`\n${C.cian}  Desde otros dispositivos de tu red:${C.fin}`);
+            ips.forEach(x => console.log(`  http://${x.ip}:${puerto}   (${x.nombre})`));
         }
-
-        console.log(`${YELLOW}Credenciales admin por defecto:${RESET}`);
-        console.log(`  Usuario: ${BOLD}admin${RESET}`);
-        console.log(`  Clave:   ${BOLD}admin123${RESET}\n`);
-
-        console.log(`${MAGENTA}Presiona Ctrl+C para detener el servidor${RESET}\n`);
-    }, 2000);
-
-    process.on('SIGINT', () => {
-        console.log(`\n${MAGENTA}[INFO] Deteniendo Cyber Nexus...${RESET}`);
-        server.kill();
-        process.exit(0);
+        console.log(`\n${C.amarillo}  Usuario y clave del panel: los de ADMIN_USER / ADMIN_PASS en tu .env`);
+        console.log(`  (si no los definiste: admin / admin123, cambialos en Panel > Cuenta admin)${C.fin}`);
+        console.log(`\n${C.mag}  Ctrl+C para detener${C.fin}\n`);
     });
+    servidor.on('exit', c => process.exit(c || 0));
+    // El servidor guarda los datos pendientes al recibir la senal
+    process.on('SIGINT', () => servidor.kill('SIGINT'));
 }
 
-main().catch(err => {
-    console.error(`${MAGENTA}[FATAL] ${err.message}${RESET}`);
-    process.exit(1);
-});
+main().catch(e => { console.error(`${C.mag}[ERROR] ${e.message}${C.fin}`); process.exit(1); });

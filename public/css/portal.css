@@ -1,0 +1,122 @@
+/* ============================================================
+   CYBER NEXUS v3 - Portal publico
+   ============================================================ */
+body {
+    background:
+        radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--primario) 10%, transparent), transparent 60%),
+        radial-gradient(900px 500px at 100% 0%, color-mix(in srgb, var(--secundario) 9%, transparent), transparent 60%),
+        var(--fondo);
+    background-attachment: fixed;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+main { flex: 1; }
+.contenedor { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px 40px; }
+.centro { text-align: center; margin: 28px 0; }
+
+/* ---------- Cabecera ---------- */
+.cabecera { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--fondo) 80%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--borde); }
+.cabecera-interna { max-width: 1200px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.marca { display: flex; align-items: center; gap: 12px; color: var(--texto); text-decoration: none !important; min-width: 0; }
+.marca-icono { width: 40px; height: 40px; flex: none; border-radius: 12px; display: grid; place-items: center; font-size: 18px; color: var(--primario); background: color-mix(in srgb, var(--primario) 12%, transparent); border: 1px solid color-mix(in srgb, var(--primario) 35%, transparent); }
+.marca-nombre { display: block; font-weight: 800; letter-spacing: .5px; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marca-eslogan { display: block; font-size: 12px; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cabecera-acciones { display: flex; align-items: center; gap: 6px; }
+.btn-icono.activo { color: var(--primario); background: color-mix(in srgb, var(--primario) 12%, transparent); }
+
+.chip-usuario { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 4px; border-radius: 999px; background: var(--superficie); border: 1px solid var(--borde); cursor: pointer; color: var(--texto); font: 600 14px var(--fuente); }
+.chip-usuario:hover { border-color: var(--borde-fuerte); background: var(--superficie-2); }
+.chip-usuario .avatar { width: 30px; height: 30px; font-size: 13px; }
+.menu-usuario { position: absolute; right: 0; top: calc(100% + 8px); min-width: 220px; background: var(--superficie); border: 1px solid var(--borde-fuerte); border-radius: 12px; box-shadow: var(--sombra); padding: 6px; z-index: 60; }
+.menu-usuario button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; background: transparent; color: var(--texto); font: 14px var(--fuente); border-radius: 8px; cursor: pointer; text-align: left; }
+.menu-usuario button:hover { background: var(--superficie-2); }
+.menu-usuario .cabeza { padding: 8px 12px 10px; border-bottom: 1px solid var(--borde); margin-bottom: 6px; }
+
+/* ---------- Anuncio superior ---------- */
+.anuncio { position: relative; display: flex; justify-content: center; padding: 10px 20px; border-bottom: 1px solid var(--borde); background: var(--fondo-2); }
+.anuncio-caja { width: 100%; max-width: 728px; min-height: 90px; border-radius: 8px; overflow: hidden; background: var(--superficie); display: flex; align-items: center; justify-content: center; }
+.anuncio-caja iframe { width: 100%; height: 100px; border: 0; display: block; }
+.anuncio-cerrar { position: absolute; top: 6px; right: 10px; }
+.anuncio-etiqueta { position: absolute; top: 6px; left: 12px; font-size: 10px; color: var(--texto-3); text-transform: uppercase; letter-spacing: 1px; }
+
+/* ---------- Heroe ---------- */
+.heroe { padding: 40px 0 18px; }
+.heroe h1 { margin: 0 0 6px; font-size: clamp(26px, 4vw, 40px); letter-spacing: -.5px; background: linear-gradient(90deg, var(--texto), var(--primario)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.heroe p { margin: 0; max-width: 760px; white-space: pre-line; }
+
+/* ---------- Bloqueo ---------- */
+.bloqueo { text-align: center; padding: 60px 20px; border: 1px dashed var(--borde-fuerte); border-radius: 16px; background: var(--superficie); margin-top: 20px; }
+.bloqueo > i { font-size: 36px; color: var(--primario); margin-bottom: 8px; }
+.bloqueo h2 { margin: 6px 0; }
+.bloqueo p { white-space: pre-line; }
+
+/* ---------- Busqueda y filtros ---------- */
+.barra-busqueda { position: relative; margin: 10px 0 14px; display: flex; align-items: center; }
+.barra-busqueda > i { position: absolute; left: 14px; color: var(--texto-3); }
+.barra-busqueda .entrada { padding: 13px 14px 13px 40px; font-size: 15px; border-radius: 12px; background: var(--superficie); }
+.barra-busqueda #resultado-busqueda { position: absolute; right: 14px; }
+.filtros { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; scrollbar-width: thin; }
+.filtro { --c: var(--primario); display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--borde-fuerte); background: var(--superficie); color: var(--texto-2); font: 600 13px var(--fuente); cursor: pointer; transition: all var(--transicion); }
+.filtro i { color: var(--c); }
+.filtro:hover { border-color: var(--c); color: var(--texto); }
+.filtro.activo { background: color-mix(in srgb, var(--c) 18%, transparent); border-color: var(--c); color: var(--texto); }
+
+/* ---------- Tarjetas de enlaces ---------- */
+.rejilla-enlaces { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px; }
+.enlace { --c: var(--primario); position: relative; display: flex; flex-direction: column; background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; overflow: hidden; transition: transform var(--transicion), border-color var(--transicion), box-shadow var(--transicion); }
+.enlace:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c) 60%, transparent); box-shadow: 0 12px 30px rgba(0, 0, 0, .35), 0 0 0 1px color-mix(in srgb, var(--c) 25%, transparent); }
+.enlace-imagen { position: relative; height: 150px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 22%, var(--superficie-2)), var(--superficie-2)); display: grid; place-items: center; overflow: hidden; }
+.enlace-imagen img { width: 100%; height: 100%; display: block; }
+.enlace-imagen > i { font-size: 34px; color: var(--c); opacity: .85; }
+.enlace-cuerpo { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.enlace-titulo { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.enlace-desc { margin: 0; font-size: 13.5px; color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; flex: 1; }
+.enlace-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.enlace-etiquetas .insignia i { color: var(--ci, inherit); }
+.enlace .btn { margin-top: 6px; }
+.enlace-marcas { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; z-index: 2; }
+.enlace-marcas .insignia { backdrop-filter: blur(6px); background: rgba(7, 8, 13, .7); }
+.enlace.bloqueado .enlace-imagen img { filter: blur(10px) brightness(.5); transform: scale(1.1); }
+.enlace.bloqueado .candado { position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; color: #ffcc4d; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+
+/* ---------- Comentarios ---------- */
+.seccion-comentarios { margin-top: 56px; }
+.seccion-comentarios h2 { font-size: 20px; display: flex; gap: 10px; align-items: center; }
+.redactor { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; padding: 14px; }
+.lista-comentarios { display: flex; flex-direction: column; gap: 12px; }
+.comentario { display: flex; gap: 12px; padding: 14px 16px; background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; }
+.comentario .cabeza { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.comentario .autor { font-weight: 700; color: var(--primario); }
+.comentario .texto { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--texto); font-size: 14.5px; }
+.comentario .acciones { margin-left: auto; display: flex; gap: 4px; }
+
+/* ---------- Apoyo / Patreon ---------- */
+.rejilla-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; margin: 14px 0; }
+.tier { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 12px; background: var(--superficie-2); border: 1px solid var(--borde-fuerte); }
+.tier.actual { border-color: #ffcc4d; box-shadow: 0 0 0 1px rgba(255, 204, 77, .35); }
+.tier h4 { margin: 0; font-size: 16px; }
+.tier .precio { font-size: 22px; font-weight: 800; color: var(--texto); }
+.tier .precio small { font-size: 12px; color: var(--texto-3); font-weight: 600; }
+.tier p { margin: 0; font-size: 13px; color: var(--texto-2); white-space: pre-line; max-height: 140px; overflow: auto; }
+.tier .btn { margin-top: auto; }
+
+/* ---------- Mis solicitudes ---------- */
+.solicitud-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--borde); font-size: 14px; }
+
+/* ---------- Pie ---------- */
+.pie { border-top: 1px solid var(--borde); padding: 26px 20px; text-align: center; margin-top: 50px; }
+.pie-enlaces { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+.pie p { margin: 6px 0; white-space: pre-line; }
+
+/* ---------- Efecto CRT ---------- */
+.capa-crt { pointer-events: none; position: fixed; inset: 0; z-index: 999; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
+.capa-crt::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, .45)); }
+
+@media (max-width: 640px) {
+    .cabecera-interna { padding: 10px 14px; }
+    .marca-eslogan, #btn-apoyar span, .chip-usuario .nombre { display: none; }
+    .contenedor { padding: 0 14px 30px; }
+    .heroe { padding-top: 24px; }
+    .rejilla-enlaces { grid-template-columns: 1fr; }
+}

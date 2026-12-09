@@ -1,1303 +1,1355 @@
 /* ============================================================
-   CYBER NEXUS - Logica del panel de administracion
-   Espanol ASCII, sin caracteres especiales
+   CYBER NEXUS v3 - Panel de administracion
    ============================================================ */
+(function () {
+    'use strict';
+    const { h, icono, vaciar, $, $$, urlSegura, colorSeguro, toast, dialogo, fechaRelativa, fechaCorta, avatar, contadorCaracteres, leerArchivo } = window.Nexus;
 
-// ---------- Estado global ----------
-let credenciales = {
-    usuario: localStorage.getItem('nexus_admin_usuario') || '',
-    clave: localStorage.getItem('nexus_admin_clave') || ''
-};
-let datosSistema = { categorias: [], enlaces: [], tiers: [] };
-let usuariosSistema = [];
-let graficaActual = null;
-let configuracionSistema = {};
-let sseConexion = null;
-
-// ============================================================
-//  UTILIDADES
-// ============================================================
-function escaparHtml(texto) {
-    return String(texto || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
-
-function cabecerasAdmin(extra = {}) {
-    return {
-        'x-admin-usuario': encodeURIComponent(credenciales.usuario),
-        'x-admin-clave': encodeURIComponent(credenciales.clave),
-        ...extra
+    const S = {
+        token: sessionStorage.getItem('nexus_admin') || '',
+        seccion: null,
+        contenido: { categorias: [], enlaces: [], niveles: {} },
+        config: null,
+        resumen: null,
+        seleccion: new Set(),
+        filtroEnlaces: { texto: '', categoria: '', estado: '' },
+        graficaModo: 'dias',
+        graficaTabla: false,
+        pestanaSolicitudes: 'pendiente'
     };
-}
 
-function colorDesdeTexto(texto) {
-    let hash = 0;
-    for (let i = 0; i < texto.length; i++) hash = texto.charCodeAt(i) + ((hash << 5) - hash);
-    return `hsl(${Math.abs(hash) % 360}, 80%, 55%)`;
-}
-
-function htmlAvatar(nombre, fotoPerfil, tamano = 36) {
-    if (fotoPerfil) {
-        return `<img class="avatar" style="width:${tamano}px;height:${tamano}px;" src="${escaparHtml(fotoPerfil)}" alt="Foto" onerror="this.outerHTML=htmlAvatar('${escaparHtml(nombre)}','',${tamano})">`;
-    }
-    const inicial = (nombre || '?').trim().charAt(0).toUpperCase();
-    const color = colorDesdeTexto(nombre || '?');
-    return `<div class="avatar avatar-inicial" style="width:${tamano}px;height:${tamano}px;background:${color};border-color:${color};font-size:${Math.round(tamano * 0.4)}px;">${escaparHtml(inicial)}</div>`;
-}
-
-function cerrarModal(id) { document.getElementById(id).classList.add('oculto'); }
-
-// ============================================================
-//  AUTENTICACION DEL ADMINISTRADOR (usuario + clave)
-// ============================================================
-async function autenticarAdmin(evento) {
-    if (evento) evento.preventDefault();
-    const entradaUsuario = document.getElementById('admin-usuario');
-    const entradaClave = document.getElementById('admin-clave');
-    const usuario = (entradaUsuario && entradaUsuario.value.trim()) || credenciales.usuario;
-    const clave = (entradaClave && entradaClave.value) || credenciales.clave;
-    if (!usuario || !clave) return;
-
-    try {
-        const res = await fetch('/api/admin/verificar', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-admin-usuario': encodeURIComponent(usuario),
-                'x-admin-clave': encodeURIComponent(clave)
-            },
-            body: JSON.stringify({ adminUsuario: usuario, adminClave: clave })
-        });
-        if (res.ok) {
-            credenciales = { usuario, clave };
-            localStorage.setItem('nexus_admin_usuario', usuario);
-            localStorage.setItem('nexus_admin_clave', clave);
-            document.getElementById('pantalla-acceso').classList.add('oculto');
-            document.getElementById('panel-principal').classList.remove('oculto');
-            document.getElementById('error-acceso').classList.add('oculto');
-            cargarTodo();
-        } else {
-            document.getElementById('error-acceso').classList.remove('oculto');
+    // ============================================================
+    //  API
+    // ============================================================
+    async function api(ruta, { metodo = 'GET', cuerpo, crudo, tipo } = {}) {
+        const cabeceras = { Authorization: 'Bearer ' + S.token };
+        let body;
+        if (crudo !== undefined) { body = crudo; cabeceras['Content-Type'] = tipo || 'application/octet-stream'; }
+        else if (cuerpo !== undefined) { body = JSON.stringify(cuerpo); cabeceras['Content-Type'] = 'application/json'; }
+        let res;
+        try {
+            res = await fetch(ruta, { method: metodo, headers: cabeceras, body });
+        } catch (e) {
+            return { ok: false, datos: { error: 'Sin conexion con el servidor.' } };
         }
-    } catch (e) {
-        alert('Error de conexion con el servidor.');
-    }
-}
-
-function cerrarSesionAdmin() {
-    localStorage.removeItem('nexus_admin_usuario');
-    localStorage.removeItem('nexus_admin_clave');
-    location.reload();
-}
-
-async function cargarTodo() {
-    await Promise.all([
-        cargarContenido(),
-        cargarComentarios(),
-        cargarUsuarios(),
-        cargarEstadisticas(),
-        cargarSolicitudes(),
-        cargarCloudVMs(),
-        cargarConfig(),
-        cargarPatreonTiers()
-    ]);
-    iniciarAutoActualizacion();
-    iniciarSSE();
-    // Refrescar la lista de usuarios cada 10s: presencia online/offline casi en vivo
-    setInterval(() => {
-        cargarUsuarios();
-        cargarSolicitudes();
-        cargarCloudVMs();
-    }, 10000);
-}
-
-// ============================================================
-//  ESTADISTICAS Y GRAFICA DE CLICS
-// ============================================================
-let serieCompleta = null;   // serie completa desde el despliegue
-let adsConfigurado = false;
-let rangoActual = 'semana';
-let temporizadorStats = null;
-
-async function cargarEstadisticas(manual) {
-    try {
-        const res = await fetch('/api/admin/estadisticas', { headers: cabecerasAdmin() });
-        if (!res.ok) return;
-        const datos = await res.json();
-        serieCompleta = datos.serie;
-        adsConfigurado = datos.adsConfigurado;
-        dibujarResumen(datos.resumen);
-        dibujarGrafica();
-        dibujarNotaAds(datos.adsConfigurado);
-        if (manual) {
-            const nota = document.getElementById('nota-ads');
-            if (nota) nota.innerText = '// Actualizado: ' + new Date().toLocaleTimeString();
+        const datos = await res.json().catch(() => ({}));
+        if (res.status === 401 && datos.adminExpirado) {
+            mostrarLogin('Tu sesion expiro. Vuelve a entrar.');
+            return { ok: false, datos };
         }
-    } catch (e) {
-        console.error(e);
+        return { ok: res.ok, estado: res.status, datos };
     }
-}
 
-// Auto-actualizacion cada 30 minutos (y al entrar al panel)
-function iniciarAutoActualizacion() {
-    if (temporizadorStats) clearInterval(temporizadorStats);
-    temporizadorStats = setInterval(() => cargarEstadisticas(false), 30 * 60 * 1000);
-}
+    // Ejecuta una peticion mostrando el resultado en un aviso
+    async function accion(promesa, exito, boton) {
+        if (boton) boton.disabled = true;
+        const r = await promesa;
+        if (boton) boton.disabled = false;
+        if (!r.ok) { toast(r.datos.error || 'No se pudo completar la accion.', 'error', 6000); return null; }
+        if (exito) toast(typeof exito === 'function' ? exito(r.datos) : exito, 'exito');
+        return r.datos;
+    }
 
-function cambiarRango(rango) {
-    rangoActual = rango;
-    document.querySelectorAll('#selector-rango .boton-rango').forEach(b => {
-        b.classList.toggle('activo', b.dataset.rango === rango);
+    function descargar(ruta) {
+        fetch(ruta, { headers: { Authorization: 'Bearer ' + S.token } }).then(async res => {
+            if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Error al descargar');
+            const nombre = (res.headers.get('Content-Disposition') || '').match(/filename="?([^"]+)"?/);
+            const url = URL.createObjectURL(await res.blob());
+            const a = h('a', { href: url, download: nombre ? nombre[1] : 'descarga' });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 2000);
+        }).catch(e => toast(e.message, 'error'));
+    }
+
+    async function subirArchivo(archivo) {
+        if (!archivo) return null;
+        if (archivo.size > 8 * 1024 * 1024) { toast('El archivo es demasiado grande (maximo 3 MB imagenes, 8 MB audio).', 'error'); return null; }
+        toast('Subiendo archivo...', 'info', 2000);
+        const datos = await leerArchivo(archivo);
+        const r = await accion(api('/api/admin/media', { metodo: 'POST', cuerpo: { datos } }), 'Archivo subido.');
+        return r ? r.url : null;
+    }
+
+    // ============================================================
+    //  ACCESO
+    // ============================================================
+    function mostrarLogin(mensaje) {
+        S.token = '';
+        sessionStorage.removeItem('nexus_admin');
+        $('#panel').classList.add('oculto');
+        $('#pantalla-login').classList.remove('oculto');
+        $('#form-2fa').classList.add('oculto');
+        $('#form-login-admin').classList.remove('oculto');
+        const zona = vaciar($('#login-error'));
+        if (mensaje) zona.appendChild(h('div', { class: 'alerta alerta-aviso' }, icono('fa-solid fa-circle-info'), h('div', null, mensaje)));
+        setTimeout(() => $('#admin-usuario').focus(), 50);
+    }
+
+    $('#form-login-admin').addEventListener('submit', async e => {
+        e.preventDefault();
+        const boton = e.target.querySelector('button');
+        boton.disabled = true;
+        const res = await fetch('/api/admin/login', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ usuario: $('#admin-usuario').value.trim(), clave: $('#admin-clave').value })
+        }).catch(() => null);
+        boton.disabled = false;
+        const datos = res ? await res.json().catch(() => ({})) : { error: 'Sin conexion.' };
+        if (!res || !res.ok) {
+            vaciar($('#login-error')).appendChild(alertaError(datos.error || 'No se pudo entrar.'));
+            return;
+        }
+        $('#admin-clave').value = '';
+        if (datos.requiere2fa) return pedirCodigo(datos);
+        abrirSesion(datos.token);
     });
-    dibujarGrafica();
-}
 
-// Recorta la serie completa al rango elegido
-function serieSegunRango() {
-    if (!serieCompleta) return { etiquetas: [], valores: [], tipo: 'dia' };
-    if (rangoActual === 'hoy') {
-        return { etiquetas: serieCompleta.horas || [], valores: serieCompleta.clicsHora || [], tipo: 'hora' };
+    const alertaError = texto => h('div', { class: 'alerta alerta-peligro' }, icono('fa-solid fa-circle-exclamation'), h('div', null, texto));
+
+    function abrirSesion(token) {
+        S.token = token;
+        sessionStorage.setItem('nexus_admin', S.token);
+        entrarPanel();
     }
-    const dias = { semana: 7, mes: 30, ano: 365, todo: Infinity }[rangoActual] || 7;
-    const total = serieCompleta.dias.length;
-    const desde = Math.max(0, total - dias);
-    return {
-        etiquetas: serieCompleta.dias.slice(desde),
-        valores: serieCompleta.clics.slice(desde),
-        tipo: 'dia'
-    };
-}
 
-function dibujarResumen(resumen) {
-    const rejilla = document.getElementById('resumen-rejilla');
-    const elementos = [
-        { numero: resumen.clicsTotales, etiqueta: 'Clics Monetag', clase: '' },
-        { numero: resumen.usuariosTotales, etiqueta: 'Usuarios', clase: '' },
-        { numero: resumen.usuariosEnLinea, etiqueta: 'En linea', clase: 'acento-verde', id: 'resumen-en-linea' },
-        { numero: resumen.usuariosBaneados, etiqueta: 'Baneados', clase: 'acento-magenta' },
-        { numero: resumen.enlacesTotales, etiqueta: 'Enlaces', clase: '' },
-        { numero: resumen.comentariosTotales, etiqueta: 'Comentarios', clase: '' }
+    let desafio = '';
+    function pedirCodigo(datos) {
+        desafio = datos.desafio;
+        vaciar($('#login-error'));
+        $('#form-login-admin').classList.add('oculto');
+        $('#form-2fa').classList.remove('oculto');
+        $('#texto-2fa').textContent = datos.metodo === 'app'
+            ? 'Escribe el codigo de 6 digitos de tu app de autenticacion, o un codigo de respaldo.'
+            : 'Escribe el codigo enviado a ' + datos.correo + ', o un codigo de respaldo.';
+        const zona = vaciar($('#error-2fa'));
+        if (datos.aviso) zona.appendChild(alertaError(datos.aviso));
+        $('#admin-codigo').value = '';
+        setTimeout(() => $('#admin-codigo').focus(), 50);
+    }
+
+    $('#btn-volver').addEventListener('click', () => mostrarLogin());
+
+    $('#form-2fa').addEventListener('submit', async e => {
+        e.preventDefault();
+        const boton = e.target.querySelector('button');
+        boton.disabled = true;
+        const res = await fetch('/api/admin/login/2fa', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ desafio, codigo: $('#admin-codigo').value.trim() })
+        }).catch(() => null);
+        boton.disabled = false;
+        const datos = res ? await res.json().catch(() => ({})) : { error: 'Sin conexion.' };
+        if (!res || !res.ok) {
+            if (datos.reiniciar) return mostrarLogin(datos.error);
+            vaciar($('#error-2fa')).appendChild(alertaError(datos.error || 'No se pudo verificar.'));
+            return;
+        }
+        $('#form-2fa').classList.add('oculto');
+        $('#form-login-admin').classList.remove('oculto');
+        abrirSesion(datos.token);
+    });
+
+    $('#btn-salir').addEventListener('click', async () => {
+        await api('/api/admin/logout', { metodo: 'POST' });
+        mostrarLogin('Sesion cerrada.');
+    });
+
+    async function entrarPanel() {
+        const r = await api('/api/admin/resumen');
+        if (!r.ok) return mostrarLogin();
+        S.resumen = r.datos;
+        $('#pantalla-login').classList.add('oculto');
+        $('#panel').classList.remove('oculto');
+        dibujarMenu();
+        actualizarEstadoGuardado();
+        navegar();
+    }
+
+    // ============================================================
+    //  NAVEGACION
+    // ============================================================
+    const SECCIONES = [
+        { grupo: 'General' },
+        { id: 'escritorio', titulo: 'Escritorio', icono: 'fa-solid fa-gauge-high', dibujar: vistaEscritorio },
+        { grupo: 'Contenido' },
+        { id: 'enlaces', titulo: 'Enlaces', icono: 'fa-solid fa-link', dibujar: vistaEnlaces },
+        { id: 'categorias', titulo: 'Categorias', icono: 'fa-solid fa-folder-tree', dibujar: vistaCategorias },
+        { id: 'solicitudes', titulo: 'Solicitudes', icono: 'fa-solid fa-inbox', dibujar: vistaSolicitudes, contador: () => S.resumen && S.resumen.totales.solicitudesPendientes },
+        { id: 'comentarios', titulo: 'Comentarios', icono: 'fa-solid fa-comments', dibujar: vistaComentarios },
+        { grupo: 'Comunidad' },
+        { id: 'usuarios', titulo: 'Usuarios', icono: 'fa-solid fa-users', dibujar: vistaUsuarios },
+        { id: 'comunidad', titulo: 'Registro y limites', icono: 'fa-solid fa-user-gear', dibujar: vistaComunidad },
+        { grupo: 'Ingresos' },
+        { id: 'patreon', titulo: 'Patreon', icono: 'fa-brands fa-patreon', dibujar: vistaPatreon },
+        { id: 'anuncios', titulo: 'Anuncios', icono: 'fa-solid fa-bullhorn', dibujar: vistaAnuncios },
+        { grupo: 'Ajustes' },
+        { id: 'apariencia', titulo: 'Apariencia y musica', icono: 'fa-solid fa-palette', dibujar: vistaApariencia },
+        { id: 'servidores', titulo: 'Servidores', icono: 'fa-solid fa-server', dibujar: vistaServidores },
+        { id: 'datos', titulo: 'Datos y respaldos', icono: 'fa-solid fa-database', dibujar: vistaDatos },
+        { id: 'cuenta', titulo: 'Cuenta admin', icono: 'fa-solid fa-user-shield', dibujar: vistaCuenta }
     ];
-    rejilla.innerHTML = elementos.map(e => `
-        <div class="resumen-tarjeta ${e.clase}">
-            <div class="resumen-numero"${e.id ? ` id="${e.id}"` : ''}>${e.numero}</div>
-            <div class="resumen-etiqueta">${e.etiqueta}</div>
-        </div>`).join('');
-}
 
-function dibujarGrafica() {
-    const lienzo = document.getElementById('grafica-ganancias');
-    if (graficaActual) graficaActual.destroy();
-    if (!serieCompleta) return;
-
-    const { etiquetas, valores, tipo } = serieSegunRango();
-
-    // Resumen del rango (total, maximo, promedio) sobre la grafica
-    const totalRango = valores.reduce((a, b) => a + b, 0);
-    const maximo = valores.length ? Math.max(...valores) : 0;
-    const promedio = valores.length ? (totalRango / valores.length) : 0;
-    const resumenRango = document.getElementById('grafica-resumen-rango');
-    if (resumenRango) {
-        const nombres = { hoy: 'HOY (por hora)', semana: 'ULTIMOS 7 DIAS', mes: 'ULTIMOS 30 DIAS', ano: 'ULTIMO ANO', todo: 'DESDE EL DESPLIEGUE' };
-        resumenRango.innerHTML = `
-            <span class="dato-rango">${nombres[rangoActual]}</span>
-            <span class="dato-rango acento-cian"><i class="fa-solid fa-computer-mouse"></i> ${totalRango} clics</span>
-            <span class="dato-rango"><i class="fa-solid fa-arrow-trend-up"></i> max ${maximo}/${tipo === 'hora' ? 'hora' : 'dia'}</span>
-            <span class="dato-rango"><i class="fa-solid fa-chart-simple"></i> prom ${promedio.toFixed(1)}</span>`;
+    function dibujarMenu() {
+        const menu = vaciar($('#menu'));
+        SECCIONES.forEach(s => {
+            if (s.grupo) return menu.appendChild(h('div', { class: 'menu-grupo' }, s.grupo));
+            const n = s.contador ? s.contador() : 0;
+            menu.appendChild(h('a', { href: '#' + s.id, class: S.seccion === s.id ? 'activo' : '' },
+                icono(s.icono), s.titulo, n ? h('span', { class: 'contador-menu' }, String(n)) : null));
+        });
     }
 
-    // Estilo tipo grafica financiera: area con degradado, puntos adaptativos
-    const contexto = lienzo.getContext('2d');
-    const degradado = contexto.createLinearGradient(0, 0, 0, lienzo.parentElement.clientHeight || 260);
-    degradado.addColorStop(0, 'rgba(0, 229, 255, 0.35)');
-    degradado.addColorStop(1, 'rgba(0, 229, 255, 0.01)');
-
-    // Tamaño adaptativo: muchos puntos = sin puntos visibles ni etiquetas densas
-    const muchos = valores.length > 60;
-
-    graficaActual = new Chart(lienzo, {
-        type: 'line',
-        data: {
-            labels: etiquetas,
-            datasets: [{
-                label: tipo === 'hora' ? 'Clics por hora (hoy)' : 'Clics al Direct Link',
-                data: valores,
-                borderColor: '#00e5ff',
-                borderWidth: 2,
-                backgroundColor: degradado,
-                fill: true,
-                tension: 0.3,
-                pointRadius: muchos ? 0 : 3,
-                pointHoverRadius: 5,
-                pointBackgroundColor: '#00e5ff',
-                pointBorderColor: '#07070d'
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-                legend: { labels: { color: '#9aa0b5', font: { family: 'Share Tech Mono', size: 11 } } },
-                tooltip: {
-                    backgroundColor: 'rgba(10, 12, 20, 0.95)',
-                    borderColor: '#00e5ff',
-                    borderWidth: 1,
-                    titleColor: '#00e5ff',
-                    bodyColor: '#e8e8f0',
-                    titleFont: { family: 'Share Tech Mono' },
-                    bodyFont: { family: 'Share Tech Mono' },
-                    callbacks: {
-                        title: (items) => {
-                            const v = items[0].label || '';
-                            return tipo === 'hora' ? v : 'Fecha: ' + v;
-                        },
-                        label: (item) => ` ${item.dataset.label}: ${item.parsed.y}`
-                    }
-                }
-            },
-            scales: {
-                x: {
-                    ticks: {
-                        color: '#5b6076',
-                        font: { size: 10, family: 'Share Tech Mono' },
-                        maxTicksLimit: 12,
-                        maxRotation: 0
-                    },
-                    grid: { color: 'rgba(35,40,66,0.5)' }
-                },
-                y: {
-                    beginAtZero: true,
-                    ticks: { color: '#00e5ff', precision: 0, font: { family: 'Share Tech Mono' } },
-                    grid: { color: 'rgba(35,40,66,0.5)' }
-                }
-            }
-        }
-    });
-}
-
-function dibujarNotaAds(configurado) {
-    const nota = document.getElementById('nota-ads');
-    if (!nota) return;
-    if (!configurado) {
-        nota.innerText = '// Define el Direct Link o Banner en la seccion Anuncios para empezar a monetizar.';
-    } else {
-        nota.innerText = '// Anuncios configurados. Los clics se registran automaticamente en la grafica.';
-    }
-}
-
-// ============================================================
-//  CATEGORIAS
-// ============================================================
-async function cargarContenido() {
-    const res = await fetch('/api/admin/contenido', { headers: cabecerasAdmin() });
-    if (!res.ok) return;
-    datosSistema = await res.json();
-    dibujarCategorias();
-    dibujarEnlaces();
-}
-
-function dibujarCategorias() {
-    const rejilla = document.getElementById('rejilla-categorias');
-    rejilla.innerHTML = '';
-    if (datosSistema.categorias.length === 0) {
-        rejilla.innerHTML = '<p class="lista-vacia">// Sin categorias. Crea la primera.</p>';
-        return;
-    }
-    datosSistema.categorias.forEach((cat, idx) => {
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta';
-        tarjeta.style.borderColor = cat.color || '#00e5ff';
-        tarjeta.innerHTML = `
-            <div class="espacio-entre">
-                <div class="flex-centro" style="gap: 12px;">
-                    <i class="${escaparHtml(cat.icono || 'fa-solid fa-folder')}" style="font-size:22px;color:${cat.color}"></i>
-                    <div>
-                        <div class="tarjeta-titulo">${escaparHtml(cat.nombre)}</div>
-                        <span class="texto-mudo texto-mono" style="font-size:11px;">${escaparHtml(cat.color)}</span>
-                    </div>
-                </div>
-                <div class="grupo-botones">
-                    <button class="boton boton-pequeno" onclick="prepararModalCategoria(${idx})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="boton boton-pequeno boton-magenta" onclick="eliminarCategoria(${idx})"><i class="fa-solid fa-trash"></i></button>
-                </div>
-            </div>`;
-        rejilla.appendChild(tarjeta);
-    });
-}
-
-function prepararModalCategoria(idx = null) {
-    const existe = idx !== null && datosSistema.categorias[idx];
-    document.getElementById('categoria-indice').value = existe ? idx : '';
-    document.getElementById('categoria-nombre').value = existe ? datosSistema.categorias[idx].nombre : '';
-    document.getElementById('categoria-icono').value = existe ? (datosSistema.categorias[idx].icono || 'fa-solid fa-folder') : 'fa-solid fa-folder';
-    document.getElementById('categoria-color').value = existe ? (datosSistema.categorias[idx].color || '#00e5ff') : '#00e5ff';
-    document.getElementById('categoria-sensible').checked = existe ? Boolean(datosSistema.categorias[idx].sensible) : false;
-    document.getElementById('titulo-modal-categoria').innerText = existe ? 'EDITAR CATEGORIA' : 'NUEVA CATEGORIA';
-    document.getElementById('modal-categoria').classList.remove('oculto');
-}
-
-async function guardarCategoria() {
-    const indiceCrudo = document.getElementById('categoria-indice').value;
-    const cuerpo = {
-        indice: indiceCrudo !== '' ? parseInt(indiceCrudo) : null,
-        nombre: document.getElementById('categoria-nombre').value.trim(),
-        icono: document.getElementById('categoria-icono').value.trim(),
-        color: document.getElementById('categoria-color').value,
-        sensible: document.getElementById('categoria-sensible').checked
-    };
-    const res = await fetch('/api/admin/guardar-categoria', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(cuerpo)
-    });
-    if (res.ok) { cerrarModal('modal-categoria'); cargarContenido(); }
-    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
-}
-
-async function eliminarCategoria(idx) {
-    if (!confirm('Eliminar esta categoria y todos sus enlaces?')) return;
-    await fetch('/api/admin/eliminar-categoria', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ indice: idx })
-    });
-    cargarContenido();
-}
-
-// ============================================================
-//  ENLACES
-// ============================================================
-function dibujarEnlaces() {
-    const rejilla = document.getElementById('rejilla-enlaces');
-    rejilla.innerHTML = '';
-    if (datosSistema.enlaces.length === 0) {
-        rejilla.innerHTML = '<p class="lista-vacia">// Sin enlaces. Agrega el primero.</p>';
-        return;
-    }
-    datosSistema.enlaces.forEach((enlace, idx) => {
-        const categoriasDelEnlace = Array.isArray(enlace.categorias) ? enlace.categorias : (enlace.categoria ? [enlace.categoria] : []);
-        const categoria = datosSistema.categorias.find(c => c.nombre === categoriasDelEnlace[0]) || {};
-        const color = enlace.usarColorCategoria ? (categoria.color || '#00e5ff') : (enlace.colorPersonalizado || '#00e5ff');
-        const insigniasCategorias = categoriasDelEnlace.map(nombreCat => {
-            const cat = datosSistema.categorias.find(c => c.nombre === nombreCat) || {};
-            const colorCat = cat.color || color;
-            const marcaSensible = cat.sensible ? ' <i class="fa-solid fa-triangle-exclamation" title="Contenido sensible"></i>' : '';
-            return `<span class="insignia" style="border-color:${colorCat};color:${colorCat};">${escaparHtml(nombreCat)}${marcaSensible}</span>`;
-        }).join(' ');
-        const encuadre = enlace.encuadreImagen || { x: 50, y: 50, ajuste: 'cover' };
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta';
-        tarjeta.style.borderColor = color;
-
-        const previa = enlace.vistaPrevia
-            ? `<div class="tarjeta-vista-previa" style="height:100px;"><img src="${escaparHtml(enlace.vistaPrevia)}" alt="Vista previa" style="object-fit:${encuadre.ajuste};object-position:${encuadre.x}% ${encuadre.y}%;" onerror="this.parentElement.innerHTML='<span class=&quot;texto-mudo texto-mono&quot; style=&quot;font-size:11px&quot;>ERROR DE IMAGEN</span>';"></div>`
-            : `<div class="tarjeta-vista-previa" style="height:50px;"><span class="texto-mudo texto-mono" style="font-size:11px;">SIN VISTA PREVIA</span></div>`;
-
-        const tierReq = enlace.tierRequerido || 0;
-        const tierBadge = tierReq > 0 ? ` <span class="insignia" style="border-color:#ff00ff;color:#ff00ff;">T${tierReq}</span>` : '';
-        tarjeta.innerHTML = `
-            <div class="espacio-entre">
-                <span>${insigniasCategorias}${tierBadge}</span>
-                <span class="texto-mudo texto-mono" style="font-size:10px;">${enlace.premium ? '<span style="color:#ffb300;"><i class="fa-solid fa-star"></i> PREMIUM</span> ' : ''}${enlace.usarColorCategoria ? '[COLOR CAT]' : '[COLOR PROPIO]'}</span>
-            </div>
-            <h4 class="tarjeta-titulo">${escaparHtml(enlace.titulo)}</h4>
-            ${previa}
-            <p class="texto-cian texto-mono" style="font-size:11px;word-break:break-all;">${escaparHtml(enlace.url)}</p>
-            ${enlace.descripcion ? `<p class="tarjeta-texto">${escaparHtml(enlace.descripcion)}</p>` : ''}
-            <div class="grupo-botones" style="border-top:1px solid var(--borde);padding-top:12px;">
-                <button class="boton boton-pequeno" onclick="prepararModalEnlace(${idx})"><i class="fa-solid fa-pen"></i> EDITAR</button>
-                <button class="boton boton-pequeno boton-magenta" onclick="eliminarEnlace(${idx})"><i class="fa-solid fa-trash"></i> BORRAR</button>
-            </div>`;
-        rejilla.appendChild(tarjeta);
-    });
-}
-
-function alternarColorPersonalizado() {
-    const usarCategoria = document.getElementById('enlace-usar-color-categoria').checked;
-    document.getElementById('contenedor-color-personalizado').classList.toggle('oculto', usarCategoria);
-}
-
-// ---------- Encuadre del banner (punto focal + modo de ajuste) ----------
-function obtenerEncuadreModal() {
-    return {
-        x: parseFloat(document.getElementById('enlace-encuadre-x').value) || 50,
-        y: parseFloat(document.getElementById('enlace-encuadre-y').value) || 50,
-        ajuste: document.getElementById('enlace-ajuste').value || 'cover'
-    };
-}
-
-function actualizarVistaPreviaModal() {
-    const url = document.getElementById('enlace-vista-previa').value.trim();
-    const contenedor = document.getElementById('contenedor-previa');
-    const encuadre = obtenerEncuadreModal();
-    if (!url) {
-        contenedor.innerHTML = '<span class="texto-mudo texto-mono" style="font-size:11px;position:relative;z-index:1;">SIN IMAGEN DE VISTA PREVIA</span>';
-        return;
-    }
-    contenedor.innerHTML = `
-        <img src="${escaparHtml(url)}" alt="Vista previa"
-             style="position:absolute;inset:0;width:100%;height:100%;object-fit:${encuadre.ajuste};object-position:${encuadre.x}% ${encuadre.y}%;pointer-events:none;"
-             onerror="this.parentElement.innerHTML='<span class=&quot;texto-mudo texto-mono&quot; style=&quot;font-size:11px;position:relative;z-index:1;&quot;>ERROR DE IMAGEN</span>';">
-        <div style="position:absolute;z-index:2;left:${encuadre.x}%;top:${encuadre.y}%;transform:translate(-50%,-50%);
-                    width:18px;height:18px;border:2px solid var(--magenta);border-radius:50%;
-                    box-shadow:0 0 10px var(--magenta);pointer-events:none;"></div>`;
-}
-
-// Los deslizadores X/Y mueven el punto focal (alternativa precisa al clic)
-function actualizarEncuadreDesdeControles() {
-    document.getElementById('enlace-encuadre-x').value = document.getElementById('enlace-focal-x').value;
-    document.getElementById('enlace-encuadre-y').value = document.getElementById('enlace-focal-y').value;
-    actualizarVistaPreviaModal();
-}
-
-// Sincroniza los deslizadores con los valores guardados
-function sincronizarControlesEncuadre() {
-    document.getElementById('enlace-focal-x').value = document.getElementById('enlace-encuadre-x').value;
-    document.getElementById('enlace-focal-y').value = document.getElementById('enlace-encuadre-y').value;
-}
-
-// Clic o arrastre sobre la vista previa: fija el punto focal del banner
-let arrastrandoFocal = false;
-
-function moverPuntoFocal(evento) {
-    const contenedor = document.getElementById('contenedor-previa');
-    if (!document.getElementById('enlace-vista-previa').value.trim()) return;
-    const rect = contenedor.getBoundingClientRect();
-    const x = Math.min(100, Math.max(0, ((evento.clientX - rect.left) / rect.width) * 100));
-    const y = Math.min(100, Math.max(0, ((evento.clientY - rect.top) / rect.height) * 100));
-    document.getElementById('enlace-encuadre-x').value = x.toFixed(1);
-    document.getElementById('enlace-encuadre-y').value = y.toFixed(1);
-    sincronizarControlesEncuadre();
-    actualizarVistaPreviaModal();
-}
-
-document.addEventListener('mousedown', (evento) => {
-    const contenedor = document.getElementById('contenedor-previa');
-    if (!contenedor || !contenedor.contains(evento.target)) return;
-    arrastrandoFocal = true;
-    moverPuntoFocal(evento);
-});
-document.addEventListener('mousemove', (evento) => {
-    if (arrastrandoFocal) moverPuntoFocal(evento);
-});
-document.addEventListener('mouseup', () => { arrastrandoFocal = false; });
-
-function prepararModalEnlace(idx = null) {
-    const grupoCategorias = document.getElementById('enlace-categorias');
-    grupoCategorias.innerHTML = datosSistema.categorias.map(c => `
-        <label class="chip-categoria">
-            <input type="checkbox" class="casilla cat-enlace" value="${escaparHtml(c.nombre)}">
-            <span><i class="${escaparHtml(c.icono || 'fa-solid fa-folder')}"></i> ${escaparHtml(c.nombre)}</span>
-        </label>`).join('') || '<span class="texto-mudo texto-mono" style="font-size:11px;">// Primero crea una categoria</span>';
-
-    const existe = idx !== null && datosSistema.enlaces[idx];
-    const enlace = existe ? datosSistema.enlaces[idx] : {};
-    const encuadre = enlace.encuadreImagen || { x: 50, y: 50, ajuste: 'cover' };
-    document.getElementById('enlace-indice').value = existe ? idx : '';
-    document.getElementById('enlace-titulo').value = enlace.titulo || '';
-    document.getElementById('enlace-url').value = enlace.url || '';
-    document.getElementById('enlace-vista-previa').value = enlace.vistaPrevia || '';
-    document.getElementById('enlace-descripcion').value = enlace.descripcion || '';
-    const categoriasDelEnlace = Array.isArray(enlace.categorias) ? enlace.categorias : (enlace.categoria ? [enlace.categoria] : []);
-    document.querySelectorAll('.cat-enlace').forEach(casilla => {
-        casilla.checked = categoriasDelEnlace.includes(casilla.value);
-    });
-    document.getElementById('enlace-usar-color-categoria').checked = existe ? Boolean(enlace.usarColorCategoria) : true;
-    document.getElementById('enlace-premium').checked = Boolean(enlace.premium);
-    document.getElementById('enlace-tier').value = String(enlace.tierRequerido || 0);
-    document.getElementById('enlace-color').value = enlace.colorPersonalizado || '#00e5ff';
-    document.getElementById('enlace-encuadre-x').value = encuadre.x;
-    document.getElementById('enlace-encuadre-y').value = encuadre.y;
-    document.getElementById('enlace-ajuste').value = encuadre.ajuste || 'cover';
-    sincronizarControlesEncuadre();
-    document.getElementById('titulo-modal-enlace').innerText = existe ? 'EDITAR ENLACE' : 'NUEVO ENLACE';
-    alternarColorPersonalizado();
-    actualizarVistaPreviaModal();
-    document.getElementById('modal-enlace').classList.remove('oculto');
-}
-
-async function guardarEnlace() {
-    const indiceCrudo = document.getElementById('enlace-indice').value;
-    const cuerpo = {
-        indice: indiceCrudo !== '' ? parseInt(indiceCrudo) : null,
-        titulo: document.getElementById('enlace-titulo').value.trim(),
-        url: document.getElementById('enlace-url').value.trim(),
-        vistaPrevia: document.getElementById('enlace-vista-previa').value.trim(),
-        descripcion: document.getElementById('enlace-descripcion').value.trim(),
-        categorias: [...document.querySelectorAll('.cat-enlace:checked')].map(c => c.value),
-        usarColorCategoria: document.getElementById('enlace-usar-color-categoria').checked,
-        colorPersonalizado: document.getElementById('enlace-color').value,
-        premium: document.getElementById('enlace-premium').checked,
-        tierRequerido: parseInt(document.getElementById('enlace-tier').value) || 0,
-        encuadreImagen: obtenerEncuadreModal()
-    };
-    const res = await fetch('/api/admin/guardar-enlace', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(cuerpo)
-    });
-    if (res.ok) { cerrarModal('modal-enlace'); cargarContenido(); }
-    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
-}
-
-async function eliminarEnlace(idx) {
-    if (!confirm('Eliminar este enlace?')) return;
-    await fetch('/api/admin/eliminar-enlace', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ indice: idx })
-    });
-    cargarContenido();
-}
-
-// ============================================================
-//  COMENTARIOS
-// ============================================================
-async function cargarComentarios() {
-    const res = await fetch('/api/comentarios');
-    if (!res.ok) return;
-    const comentarios = await res.json();
-    const rejilla = document.getElementById('rejilla-comentarios');
-    rejilla.innerHTML = '';
-    if (comentarios.length === 0) {
-        rejilla.innerHTML = '<p class="lista-vacia">// Sin comentarios.</p>';
-        return;
-    }
-    comentarios.slice().reverse().forEach(item => {
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta';
-        tarjeta.innerHTML = `
-            <div class="espacio-entre">
-                <span class="texto-cian texto-mono" style="font-size:12px;font-weight:700;">@${escaparHtml(item.autor)}</span>
-                <span class="texto-mudo texto-mono" style="font-size:11px;">${new Date(item.fecha).toLocaleString()}</span>
-            </div>
-            <p class="tarjeta-texto">${escaparHtml(item.texto)}</p>
-            <div class="grupo-botones" style="border-top:1px solid var(--borde);padding-top:12px;">
-                <button class="boton boton-pequeno" onclick="prepararModalComentario('${item.id}')"><i class="fa-solid fa-pen"></i> EDITAR</button>
-                <button class="boton boton-pequeno boton-magenta" onclick="eliminarComentario('${item.id}')"><i class="fa-solid fa-trash"></i> BORRAR</button>
-            </div>`;
-        rejilla.appendChild(tarjeta);
-    });
-    window._comentariosCache = comentarios;
-}
-
-function prepararModalComentario(id) {
-    const item = (window._comentariosCache || []).find(c => c.id === id);
-    if (!item) return;
-    document.getElementById('comentario-id').value = id;
-    document.getElementById('comentario-texto').value = item.texto;
-    document.getElementById('modal-comentario').classList.remove('oculto');
-}
-
-async function guardarComentario() {
-    const cuerpo = {
-        id: document.getElementById('comentario-id').value,
-        texto: document.getElementById('comentario-texto').value.trim()
-    };
-    const res = await fetch('/api/admin/guardar-comentario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(cuerpo)
-    });
-    if (res.ok) { cerrarModal('modal-comentario'); cargarComentarios(); }
-}
-
-async function eliminarComentario(id) {
-    if (!confirm('Eliminar este comentario de forma permanente?')) return;
-    await fetch('/api/admin/eliminar-comentario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ id })
-    });
-    cargarComentarios();
-}
-
-// ============================================================
-//  CONTROL DE USUARIOS
-// ============================================================
-async function cargarUsuarios() {
-    const res = await fetch('/api/admin/usuarios', { headers: cabecerasAdmin() });
-    if (!res.ok) return;
-    usuariosSistema = await res.json();
-    dibujarUsuarios();
-    // Contador "En linea" en vivo (la lista se refresca cada 10s)
-    const tarjetaEnLinea = document.getElementById('resumen-en-linea');
-    if (tarjetaEnLinea) tarjetaEnLinea.innerText = usuariosSistema.filter(u => u.enLinea).length;
-}
-
-function dibujarUsuarios() {
-    const lista = document.getElementById('lista-usuarios');
-    lista.innerHTML = '';
-    if (usuariosSistema.length === 0) {
-        lista.innerHTML = '<p class="lista-vacia">// Sin usuarios registrados.</p>';
-        return;
-    }
-    usuariosSistema.forEach(u => {
-        // Estado legible del usuario con su motivo (baneo o expulsion)
-        let insigniaEstado = '';
-        let bloqueMotivo = '';
-        if (u.baneado) {
-            insigniaEstado = '<span class="insignia insignia-magenta">BANEADO</span>';
-            bloqueMotivo = `<div class="fila-usuario-motivo motivo-baneo"><strong>Motivo del baneo:</strong> ${escaparHtml(u.motivoBaneo || 'No especificado.')}</div>`;
-        } else if (u.motivoExpulsion) {
-            insigniaEstado = '<span class="insignia insignia-amarilla">EXPULSADO</span>';
-            bloqueMotivo = `<div class="fila-usuario-motivo motivo-expulsion"><strong>Motivo de la expulsion:</strong> ${escaparHtml(u.motivoExpulsion)}</div>`;
-        } else if (u.enLinea) {
-            insigniaEstado = '<span class="insignia insignia-verde">EN LINEA</span>';
-        } else {
-            insigniaEstado = '<span class="insignia">DESCONECTADO</span>';
-        }
-        if (u.sinAnuncios) {
-            insigniaEstado += ' <span class="insignia insignia-amarilla" title="Sin anuncios (plan activo o manual)"><i class="fa-solid fa-star"></i> SIN ANUNCIOS</span>';
-        }
-        const tierEf = u.nivelPatreon || 0;
-        if (tierEf > 0) {
-            const tierNombres = { 1: 'TIER 1', 2: 'TIER 2', 3: 'TIER 3', 4: 'TIER 4', 5: 'TIER 5' };
-            insigniaEstado += ` <span class="insignia insignia-magenta" title="Tier de Patreon">${tierNombres[tierEf] || 'TIER ' + tierEf}</span>`;
-        }
-        if (u.patreonVinculado) {
-            insigniaEstado += ' <span class="insignia" style="border-color:#ff424d;color:#ff424d;" title="Patreon vinculado"><i class="fa-brands fa-patreon"></i></span>';
-        }
-
-        const fila = document.createElement('div');
-        fila.className = 'fila-usuario';
-        fila.innerHTML = `
-            <div class="fila-usuario-info">
-                ${htmlAvatar(u.nombre, u.fotoPerfil)}
-                <div class="fila-usuario-detalles">
-                    <div class="flex-centro" style="gap: 10px; flex-wrap: wrap;">
-                        <span class="fila-usuario-nombre">@${escaparHtml(u.nombre)}</span>
-                        ${insigniaEstado}
-                    </div>
-                    <div class="fila-usuario-meta">
-                        CLAVE: <span title="Las claves se guardan cifradas (hash scrypt) y no se pueden ver">********</span> &nbsp;|&nbsp; DISPOSITIVO: ${escaparHtml(u.dispositivoId || 'sin registrar')}
-                        ${u.ultimaActividad ? ` &nbsp;|&nbsp; ULT. ACTIVIDAD: ${new Date(u.ultimaActividad).toLocaleString()}` : ''}
-                        ${u.ultimaExpulsion ? ` &nbsp;|&nbsp; ULT. EXPULSION: ${new Date(u.ultimaExpulsion).toLocaleString()}` : ''}
-                    </div>
-                </div>
-            </div>
-            <div class="fila-usuario-acciones" style="flex-wrap:wrap;">
-                <button class="boton boton-pequeno ${u.sinAnunciosForzado ? 'boton-verde' : 'boton-neutro'}" title="Forzar sin anuncios (sin pagar Patreon)" onclick="alternarSinAnunciosForzado('${escaparHtml(u.nombre)}', ${!u.sinAnunciosForzado})">
-                    <i class="fa-solid ${u.sinAnunciosForzado ? 'fa-toggle-on' : 'fa-toggle-off'}"></i> ${u.sinAnunciosForzado ? 'ADS FORZADO: OFF' : 'ADS FORZADO: ON'}
-                </button>
-                <button class="boton boton-pequeno ${u.sinAnuncios ? 'boton-verde' : 'boton-neutro'}" title="Quitar o poner anuncios (por Patreon)" onclick="alternarAnuncios('${escaparHtml(u.nombre)}')">
-                    <i class="fa-solid ${u.sinAnuncios ? 'fa-star' : 'fa-rectangle-ad'}"></i> ${u.sinAnuncios ? 'SIN ADS' : 'CON ADS'}
-                </button>
-                <button class="boton boton-pequeno boton-neutro" title="Editar nombre de usuario" onclick="editarNombreUsuario('${escaparHtml(u.nombre)}')"><i class="fa-solid fa-pen"></i> NOMBRE</button>
-                <button class="boton boton-pequeno boton-neutro" title="Generar una clave nueva (cierra su sesion)" onclick="restablecerClave('${escaparHtml(u.nombre)}')"><i class="fa-solid fa-key"></i> CLAVE</button>
-                <button class="boton boton-pequeno boton-neutro" onclick="expulsarUsuario('${escaparHtml(u.nombre)}')"><i class="fa-solid fa-person-running"></i> EXPULSAR</button>
-                <button class="boton boton-pequeno ${u.baneado ? '' : 'boton-magenta'}" onclick="banearUsuario('${escaparHtml(u.nombre)}', ${!u.baneado})">
-                    <i class="fa-solid ${u.baneado ? 'fa-unlock' : 'fa-ban'}"></i> ${u.baneado ? 'DESBANEAR' : 'BANEAR'}
-                </button>
-                <button class="boton boton-pequeno boton-magenta" onclick="eliminarUsuario('${escaparHtml(u.nombre)}')"><i class="fa-solid fa-trash"></i></button>
-            </div>
-            ${bloqueMotivo}`;
-        lista.appendChild(fila);
-    });
-}
-
-// Activa o quita los anuncios de un usuario (suscripcion Patreon)
-async function alternarAnuncios(nombre) {
-    const res = await fetch('/api/admin/anuncios-usuario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre })
-    });
-    const datos = await res.json();
-    if (res.ok) { cargarUsuarios(); }
-    else alert(datos.error || 'Error al cambiar los anuncios.');
-}
-
-// Forzar sin anuncios para un usuario (sin necesidad de Patreon)
-async function alternarSinAnunciosForzado(nombre, valor) {
-    const res = await fetch('/api/admin/sin-anuncios-forzado', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre, valor })
-    });
-    const datos = await res.json();
-    if (res.ok) { cargarUsuarios(); }
-    else alert(datos.error || 'Error.');
-}
-
-// Editar nombre de usuario
-async function editarNombreUsuario(nombreActual) {
-    const nuevoNombre = prompt('Nuevo nombre para @' + nombreActual + ':');
-    if (!nuevoNombre || nuevoNombre.trim() === '') return;
-    const res = await fetch('/api/admin/editar-usuario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombreActual, nuevoNombre: nuevoNombre.trim() })
-    });
-    const datos = await res.json();
-    if (res.ok) { alert(datos.mensaje); cargarUsuarios(); }
-    else alert(datos.error || 'Error al cambiar nombre.');
-}
-
-async function restablecerClave(nombre) {
-    const personalizada = prompt('Nueva clave para @' + nombre + ' (deja vacio para generar una aleatoria):');
-    if (personalizada === null) return;
-    const res = await fetch('/api/admin/restablecer-clave', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre, nuevaClave: personalizada || undefined })
-    });
-    const datos = await res.json();
-    if (res.ok) {
-        alert('Clave restablecida para @' + nombre + '.\n\nNueva clave: ' + datos.nuevaClave + '\n\nGuardala ahora: no se puede volver a ver. Su sesion fue cerrada.');
-        cargarUsuarios();
-    } else {
-        alert(datos.error || 'Error al restablecer.');
-    }
-}
-
-async function expulsarUsuario(nombre) {
-    const motivo = prompt(`Motivo de la expulsion de @${nombre}:\n(el usuario lo vera en su pantalla)`);
-    if (motivo === null) return;
-    const res = await fetch('/api/admin/expulsar-usuario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre, motivo: motivo.trim() })
-    });
-    const datos = await res.json();
-    if (res.ok) { alert(datos.mensaje); cargarUsuarios(); }
-    else alert(datos.error || 'Error al expulsar.');
-}
-
-async function banearUsuario(nombre, banear) {
-    let motivo = '';
-    if (banear) {
-        motivo = prompt(`Motivo del baneo permanente de @${nombre}:\n(el usuario lo vera en su pantalla)`);
-        if (motivo === null) return;
-        if (!motivo.trim()) motivo = 'Incumplimiento de las normas de la plataforma.';
-    }
-    const res = await fetch('/api/admin/banear-usuario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre, estado: banear, motivo: motivo.trim() })
-    });
-    const datos = await res.json();
-    if (res.ok) { alert(datos.mensaje); cargarUsuarios(); }
-    else alert(datos.error || 'Error al actualizar el baneo.');
-}
-
-async function eliminarUsuario(nombre) {
-    if (!confirm(`Eliminar al usuario @${nombre} de forma permanente?`)) return;
-    await fetch('/api/admin/eliminar-usuario', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ nombre })
-    });
-    cargarUsuarios();
-}
-
-// ============================================================
-//  RESPALDOS, IMPORTACION Y SINCRONIZACION
-// ============================================================
-
-// Respaldo comprimido ZIP (usuarios + enlaces + comentarios + baneados)
-// Protegido con las credenciales del administrador
-function descargarRespaldoZip() {
-    const params = new URLSearchParams({
-        admin_usuario: credenciales.usuario,
-        admin_clave: credenciales.clave
-    });
-    window.location.href = `/api/admin/respaldo-zip?${params.toString()}`;
-}
-
-// Importacion generica de archivos JSON (usuarios, enlaces o DB completa)
-function importarArchivo(endpoint, evento) {
-    const archivo = evento.target.files[0];
-    if (!archivo) return;
-    const lector = new FileReader();
-    lector.onload = async (e) => {
+    async function navegar() {
+        const id = location.hash.slice(1) || 'escritorio';
+        const seccion = SECCIONES.find(s => s.id === id) || SECCIONES[1];
+        S.seccion = seccion.id;
+        S.seleccion.clear();
+        $('#titulo-seccion').textContent = seccion.titulo;
+        document.title = seccion.titulo + ' - Panel';
+        $('#lateral').classList.remove('abierto');
+        dibujarMenu();
+        const vista = vaciar($('#vista'));
+        vista.appendChild(h('div', { class: 'vacio' }, h('span', { class: 'cargando' })));
         try {
-            const json = JSON.parse(e.target.result);
-            const res = await fetch(endpoint, {
-                method: 'POST',
-                headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify(json)
-            });
-            const datos = await res.json();
-            if (res.ok) {
-                alert(datos.mensaje || datos.message || 'Importacion realizada con exito.');
-                cargarTodo();
+            await seccion.dibujar(vista);
+        } catch (e) {
+            console.error(e);
+            vaciar(vista).appendChild(h('div', { class: 'alerta alerta-peligro' }, icono('fa-solid fa-bug'), h('div', null, 'Error al cargar la seccion: ' + e.message)));
+        }
+        window.scrollTo(0, 0);
+    }
+    window.addEventListener('hashchange', navegar);
+    $('#btn-menu').addEventListener('click', () => $('#lateral').classList.toggle('abierto'));
+
+    // Refresco periodico de contadores y del estado de guardado
+    setInterval(async () => {
+        if (!S.token || document.hidden) return;
+        const r = await api('/api/admin/resumen');
+        if (!r.ok) return;
+        S.resumen = r.datos;
+        dibujarMenu();
+        actualizarEstadoGuardado();
+    }, 20000);
+
+    const ALMACENES = {
+        github: { nombre: 'GitHub', icono: 'fa-brands fa-github', texto: 'Los datos se guardan cifrados en tu repositorio privado de GitHub. Sobreviven a reinicios y despliegues de Render.' },
+        drive: { nombre: 'Google Drive', icono: 'fa-brands fa-google-drive', texto: 'Los datos se guardan cifrados en tu Google Drive. Sobreviven a reinicios y despliegues de Render.' },
+        local: { nombre: 'Disco local', icono: 'fa-solid fa-hard-drive', texto: 'Los datos se guardan cifrados en la carpeta datos/ de este equipo.' }
+    };
+    const infoAlmacen = a => ALMACENES[a.tipo] || ALMACENES.local;
+
+    function actualizarEstadoGuardado() {
+        const a = S.resumen && S.resumen.almacen;
+        const el = vaciar($('#estado-guardado'));
+        if (!a) return;
+        el.classList.toggle('error', Boolean(a.ultimoError));
+        const tipo = infoAlmacen(a).nombre;
+        el.append(icono(a.ultimoError ? 'fa-solid fa-triangle-exclamation' : infoAlmacen(a).icono),
+            a.ultimoError ? 'Error al guardar' : `${tipo} · cifrado · ${a.pendiente ? 'guardando...' : 'guardado ' + fechaRelativa(a.ultimoGuardado)}`);
+    }
+
+    // ============================================================
+    //  AYUDANTES DE FORMULARIO
+    // ============================================================
+    let contadorIds = 0;
+    const nuevoId = () => 'c' + (++contadorIds);
+
+    function campo(etiqueta, control, ayuda) {
+        if (!control.id) control.id = nuevoId();
+        return h('div', { class: 'campo' }, h('label', { for: control.id }, etiqueta), control, ayuda ? h('span', { class: 'ayuda' }, ayuda) : null);
+    }
+
+    function entrada(valor, attrs = {}) {
+        const e = h('input', { class: 'entrada', type: 'text', ...attrs });
+        e.value = valor ?? '';
+        return e;
+    }
+
+    function areaTexto(valor, attrs = {}) {
+        const e = h('textarea', { class: 'area', rows: 3, ...attrs });
+        e.value = valor ?? '';
+        return e;
+    }
+
+    function selector(opciones, valor, attrs = {}) {
+        const s = h('select', { class: 'entrada', ...attrs }, opciones.map(([v, t]) => h('option', { value: String(v) }, t)));
+        s.value = String(valor ?? '');
+        return s;
+    }
+
+    function interruptor(texto, marcado, ayuda) {
+        const input = h('input', { type: 'checkbox', checked: Boolean(marcado) });
+        const el = h('label', { class: 'interruptor' }, input, h('span', { class: 'pista' }), h('span', { class: 'txt' }, texto, ayuda ? h('small', null, ayuda) : null));
+        el.input = input;
+        return el;
+    }
+
+    function bloque(titulo, iconoClase, sub, ...hijos) {
+        return h('section', { class: 'bloque' }, h('h2', null, icono(iconoClase), titulo), sub ? h('p', { class: 'bloque-sub' }, sub) : null, ...hijos);
+    }
+
+    function boton(texto, iconoClase, clase, onClick, attrs = {}) {
+        return h('button', { class: 'btn ' + (clase || ''), type: 'button', onClick, ...attrs }, iconoClase ? icono(iconoClase) : null, texto);
+    }
+
+    function botonIcono(iconoClase, titulo, onClick, clase = 'btn-fantasma') {
+        return h('button', { class: 'btn btn-icono btn-sm ' + clase, type: 'button', title: titulo, 'aria-label': titulo, onClick }, icono(iconoClase));
+    }
+
+    // Modal construido al vuelo; devuelve { fondo, cerrar }
+    function modal(titulo, iconoClase, cuerpo, acciones, { ancho = false } = {}) {
+        const fondo = h('div', { class: 'modal-fondo', role: 'dialog', 'aria-modal': 'true' });
+        const cerrar = () => { fondo.remove(); document.removeEventListener('keydown', tecla); };
+        const tecla = e => { if (e.key === 'Escape') cerrar(); };
+        fondo.addEventListener('mousedown', e => { if (e.target === fondo) cerrar(); });
+        fondo.dataset.fijo = '1';
+        fondo.appendChild(h('div', { class: 'modal' + (ancho ? ' modal-ancho' : '') },
+            h('h3', null, icono(iconoClase), titulo), cuerpo, h('div', { class: 'modal-acciones' }, acciones(cerrar))));
+        document.body.appendChild(fondo);
+        document.addEventListener('keydown', tecla);
+        const foco = fondo.querySelector('input:not([type=checkbox]):not([type=file]), textarea, select');
+        if (foco) setTimeout(() => foco.focus(), 30);
+        return { fondo, cerrar };
+    }
+
+    // Campo de URL con boton para subir un archivo
+    function campoSubida(valor, aceptar, alCambiar, attrs = {}) {
+        const input = entrada(valor, { type: 'text', placeholder: 'https://... o sube un archivo', ...attrs });
+        const archivo = h('input', { type: 'file', accept: aceptar, class: 'oculto' });
+        archivo.addEventListener('change', async () => {
+            const url = await subirArchivo(archivo.files[0]);
+            archivo.value = '';
+            if (url) { input.value = url; input.dispatchEvent(new Event('input')); if (alCambiar) alCambiar(url); }
+        });
+        const caja = h('div', { class: 'subida' }, input, boton('Subir', 'fa-solid fa-upload', 'btn-fantasma', () => archivo.click()), archivo);
+        caja.input = input;
+        return caja;
+    }
+
+    const ICONOS = ['fa-solid fa-folder', 'fa-solid fa-gamepad', 'fa-solid fa-film', 'fa-solid fa-music', 'fa-solid fa-book', 'fa-solid fa-code', 'fa-solid fa-image', 'fa-solid fa-video', 'fa-solid fa-download', 'fa-solid fa-cloud', 'fa-solid fa-star', 'fa-solid fa-heart', 'fa-solid fa-fire', 'fa-solid fa-bolt', 'fa-solid fa-rocket', 'fa-solid fa-globe', 'fa-solid fa-satellite-dish', 'fa-solid fa-robot', 'fa-solid fa-microchip', 'fa-solid fa-terminal', 'fa-solid fa-shield-halved', 'fa-solid fa-lock', 'fa-solid fa-key', 'fa-solid fa-tools', 'fa-solid fa-wrench', 'fa-solid fa-graduation-cap', 'fa-solid fa-flask', 'fa-solid fa-palette', 'fa-solid fa-paintbrush', 'fa-solid fa-camera', 'fa-solid fa-headphones', 'fa-solid fa-tv', 'fa-solid fa-mobile-screen', 'fa-solid fa-laptop', 'fa-solid fa-server', 'fa-solid fa-database', 'fa-solid fa-newspaper', 'fa-solid fa-comments', 'fa-solid fa-users', 'fa-solid fa-user-astronaut', 'fa-solid fa-ghost', 'fa-solid fa-dragon', 'fa-solid fa-skull', 'fa-solid fa-chess', 'fa-solid fa-dice', 'fa-solid fa-puzzle-piece', 'fa-solid fa-trophy', 'fa-solid fa-crown', 'fa-solid fa-gem', 'fa-solid fa-gift', 'fa-solid fa-cart-shopping', 'fa-solid fa-store', 'fa-solid fa-map', 'fa-solid fa-compass', 'fa-solid fa-earth-americas', 'fa-solid fa-language', 'fa-solid fa-triangle-exclamation', 'fa-brands fa-github', 'fa-brands fa-youtube', 'fa-brands fa-discord', 'fa-brands fa-steam', 'fa-brands fa-android', 'fa-brands fa-apple', 'fa-brands fa-windows', 'fa-brands fa-linux', 'fa-brands fa-twitch', 'fa-brands fa-reddit', 'fa-brands fa-patreon'];
+
+    function selectorIcono(valor) {
+        const input = entrada(valor, { placeholder: 'fa-solid fa-folder' });
+        const muestra = h('span', { class: 'marca-icono' }, icono(valor));
+        const rejilla = h('div', { class: 'rejilla-iconos' });
+        const marcar = () => {
+            vaciar(muestra).appendChild(icono(input.value.trim()));
+            $$('button', rejilla).forEach(b => b.classList.toggle('activo', b.dataset.icono === input.value.trim()));
+        };
+        ICONOS.forEach(i => rejilla.appendChild(h('button', { type: 'button', title: i, dataset: { icono: i }, onClick: () => { input.value = i; marcar(); } }, icono(i))));
+        input.addEventListener('input', marcar);
+        marcar();
+        const caja = h('div', { class: 'pila', style: { gap: '8px' } }, h('div', { class: 'fila' }, muestra, input), rejilla,
+            h('span', { class: 'ayuda' }, 'Elige uno o escribe cualquier icono de ', h('a', { href: 'https://fontawesome.com/search?o=r&m=free', target: '_blank', rel: 'noopener' }, 'Font Awesome'), ' (ej. fa-solid fa-gamepad).'));
+        caja.input = input;
+        return caja;
+    }
+
+    async function cargarConfig() {
+        const r = await api('/api/admin/config');
+        if (r.ok) S.config = r.datos;
+        return S.config;
+    }
+
+    async function guardarConfig(seccion, datos, botonEl) {
+        const r = await accion(api('/api/admin/config/' + seccion, { metodo: 'PUT', cuerpo: datos }), 'Cambios guardados.', botonEl);
+        if (r) await cargarConfig();
+        return r;
+    }
+
+    async function cargarContenido() {
+        const r = await api('/api/admin/contenido');
+        if (r.ok) S.contenido = r.datos;
+        return S.contenido;
+    }
+
+    const nombreNivel = n => (S.contenido.niveles && S.contenido.niveles[n]) || (n ? 'Nivel ' + n : 'Libre');
+    const opcionesNivel = () => {
+        const niveles = S.contenido.niveles || {};
+        const max = Math.max(5, ...Object.keys(niveles).map(Number));
+        const lista = [[0, '0 · Libre (todos)']];
+        for (let i = 1; i <= max; i++) lista.push([i, `${i} · ${niveles[i] || 'Nivel ' + i}`]);
+        return lista;
+    };
+
+    // ============================================================
+    //  ESCRITORIO
+    // ============================================================
+    async function vistaEscritorio(vista) {
+        const r = await api('/api/admin/resumen');
+        if (!r.ok) return;
+        S.resumen = r.datos;
+        dibujarMenu();
+        actualizarEstadoGuardado();
+        const t = r.datos.totales;
+        vaciar(vista);
+
+        r.datos.avisos.forEach(a => vista.appendChild(h('div', { class: 'alerta alerta-aviso' }, icono('fa-solid fa-triangle-exclamation'), h('div', null, a))));
+
+        const cifra = (etq, ico, num, sub, enlace) => h(enlace ? 'a' : 'div', { class: 'cifra', href: enlace ? '#' + enlace : undefined, style: enlace ? { color: 'inherit', textDecoration: 'none' } : undefined },
+            h('div', { class: 'etq' }, icono(ico), etq), h('div', { class: 'num' }, Number(num).toLocaleString()), sub ? h('div', { class: 'sub' }, sub) : null);
+        vista.appendChild(h('div', { class: 'cifras' },
+            cifra('Usuarios', 'fa-solid fa-users', t.usuarios, `${t.enLinea} en linea ahora`, 'usuarios'),
+            cifra('Enlaces', 'fa-solid fa-link', t.enlaces, t.enlacesOcultos ? `${t.enlacesOcultos} ocultos` : `${t.categorias} categorias`, 'enlaces'),
+            cifra('Clics hoy', 'fa-solid fa-arrow-pointer', t.clicsHoy, `${t.clicsTotales.toLocaleString()} en total`),
+            cifra('Comentarios', 'fa-solid fa-comments', t.comentarios, `${t.comentariosHoy} hoy`, 'comentarios'),
+            cifra('Solicitudes', 'fa-solid fa-inbox', t.solicitudesPendientes, 'pendientes de revisar', 'solicitudes'),
+            cifra('Suscriptores', 'fa-solid fa-crown', t.suscriptores, 'con nivel activo', 'usuarios')));
+
+        const zonaGrafica = h('div');
+        const botonesModo = h('div', { class: 'pestanas', style: { marginBottom: '0', width: 'auto' } },
+            ['dias', 'horas'].map(m => h('button', { class: 'pestana' + (S.graficaModo === m ? ' activa' : ''), onClick: () => { S.graficaModo = m; vistaEscritorio(vista); } }, m === 'dias' ? '30 dias' : '24 horas')));
+        const datos = S.graficaModo === 'dias'
+            ? r.datos.dias.map(d => ({ etiqueta: d.fecha.slice(8, 10) + '/' + d.fecha.slice(5, 7), valor: d.clics, detalle: new Date(d.fecha + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) }))
+            : r.datos.horas.map(x => { const f = new Date(x.hora + ':00:00Z'); const hh = String(f.getHours()).padStart(2, '0'); return { etiqueta: hh + 'h', valor: x.clics, detalle: `${hh}:00 - ${hh}:59` }; });
+        if (S.graficaTabla) {
+            zonaGrafica.appendChild(h('div', { class: 'tabla-envoltura', style: { maxHeight: '280px', overflow: 'auto' } }, h('table', { class: 'tabla' },
+                h('thead', null, h('tr', null, h('th', null, S.graficaModo === 'dias' ? 'Dia' : 'Hora'), h('th', { class: 'num' }, 'Clics'))),
+                h('tbody', null, datos.slice().reverse().map(d => h('tr', null, h('td', null, d.detalle), h('td', { class: 'num' }, d.valor.toLocaleString())))))));
+        } else {
+            zonaGrafica.appendChild(graficaBarras(datos));
+        }
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'bloque-cabecera' },
+                h('div', null, h('h2', { class: 'bloque-titulo' }, icono('fa-solid fa-chart-column'), 'Clics en enlaces'),
+                    h('p', { class: 'bloque-sub', style: { margin: 0 } }, S.graficaModo === 'dias' ? 'Clics por dia, ultimos 30 dias' : 'Clics por hora, ultimas 24 horas (hora local)')),
+                h('div', { class: 'fila' }, botonesModo,
+                    boton(S.graficaTabla ? 'Ver grafica' : 'Ver tabla', S.graficaTabla ? 'fa-solid fa-chart-column' : 'fa-solid fa-table', 'btn-fantasma btn-sm', () => { S.graficaTabla = !S.graficaTabla; vistaEscritorio(vista); }))),
+            zonaGrafica));
+
+        const top = r.datos.topEnlaces;
+        const a = r.datos.almacen;
+        vista.appendChild(h('div', { class: 'dos-columnas' },
+            bloque('Enlaces mas visitados', 'fa-solid fa-ranking-star', null,
+                top.length && top.some(x => x.clics)
+                    ? h('table', { class: 'tabla' }, h('tbody', null, top.map((x, i) => h('tr', null, h('td', { class: 'mudo', style: { width: '30px' } }, '#' + (i + 1)), h('td', null, x.titulo), h('td', { class: 'num' }, x.clics.toLocaleString() + ' clics')))))
+                    : h('div', { class: 'vacio' }, 'Aun no hay clics registrados.')),
+            bloque('Almacenamiento', infoAlmacen(a).icono, null,
+                h('div', { class: 'pila', style: { gap: '6px' } },
+                    h('div', { style: { overflowWrap: 'anywhere' } }, h('strong', null, infoAlmacen(a).nombre), h('div', { class: 'mudo pequeno' }, a.descripcion)),
+                    h('div', { class: 'pequeno' }, icono('fa-solid fa-lock'), ' Datos cifrados con ' + a.cifrado),
+                    h('div', { class: 'pequeno tenue' }, 'Ultimo guardado: ' + (a.ultimoGuardado ? fechaCorta(a.ultimoGuardado) : 'nunca')),
+                    a.ultimoError ? h('div', { class: 'alerta alerta-peligro' }, icono('fa-solid fa-circle-exclamation'), h('div', null, a.ultimoError)) : null,
+                    h('div', { class: 'acciones-form' }, h('a', { class: 'btn btn-fantasma btn-sm', href: '#datos' }, icono('fa-solid fa-database'), 'Datos y respaldos'))))));
+    }
+
+    // Grafica de barras SVG con tooltip (una sola serie, sin leyenda)
+    function graficaBarras(datos) {
+        const W = 760, H = 240, m = { t: 12, r: 8, b: 28, l: 40 };
+        const NS = 'http://www.w3.org/2000/svg';
+        const svgEl = (etq, attrs) => { const e = document.createElementNS(NS, etq); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); return e; };
+        const maxValor = Math.max(0, ...datos.map(d => d.valor));
+        const paso = (() => {
+            const bruto = Math.max(1, maxValor / 4);
+            const p10 = Math.pow(10, Math.floor(Math.log10(bruto)));
+            return [1, 2, 5, 10].map(x => x * p10).find(x => x >= bruto) || bruto;
+        })();
+        const tope = Math.max(paso * 4, paso * Math.ceil(maxValor / paso));
+        const ancho = W - m.l - m.r;
+        const alto = H - m.t - m.b;
+        const ranura = ancho / datos.length;
+        const anchoBarra = Math.max(3, Math.min(28, ranura - 2));
+        const y = v => m.t + alto - (v / tope) * alto;
+        const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Grafica de clics: maximo ${maxValor}` });
+        for (let v = 0; v <= tope; v += paso) {
+            svg.appendChild(svgEl('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? 'base' : 'rejilla-linea' }));
+            const t = svgEl('text', { x: m.l - 8, y: y(v) + 4, 'text-anchor': 'end', class: 'eje' });
+            t.textContent = v.toLocaleString();
+            svg.appendChild(t);
+        }
+        const cadaEtiqueta = datos.length > 12 ? Math.ceil(datos.length / 8) : 1;
+        const contenedor = h('div', { class: 'grafica' });
+        const tip = h('div', { class: 'tooltip-grafica oculto' });
+        datos.forEach((d, i) => {
+            const cx = m.l + ranura * i + ranura / 2;
+            const x = cx - anchoBarra / 2;
+            const altoBarra = (d.valor / tope) * alto;
+            const base = m.t + alto;
+            const zona = svgEl('rect', { x: m.l + ranura * i, y: m.t, width: ranura, height: alto, class: 'zona' });
+            let barra;
+            if (altoBarra <= 0) {
+                barra = svgEl('rect', { x, y: base - 1, width: anchoBarra, height: 1, class: 'barra', opacity: '0.35' });
             } else {
-                alert('Error: ' + (datos.error || 'No se pudo importar.'));
+                const rr = Math.min(4, anchoBarra / 2, altoBarra);
+                const top = base - altoBarra;
+                barra = svgEl('path', { class: 'barra', d: `M${x},${base} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + anchoBarra - rr} Q${x + anchoBarra},${top} ${x + anchoBarra},${top + rr} V${base} Z` });
             }
-        } catch (err) {
-            alert('El archivo seleccionado no es un JSON valido.');
-        }
-        evento.target.value = '';
-    };
-    lector.readAsText(archivo);
-}
-
-async function sincronizarRepo() {
-    if (!confirm('Guardar cambios y hacer git push al repositorio?')) return;
-    try {
-        const res = await fetch('/api/admin/sincronizar-repo', {
-            method: 'POST',
-            headers: cabecerasAdmin({ 'Content-Type': 'application/json' })
+            const mostrar = () => {
+                vaciar(tip).append(h('strong', null, `${d.valor.toLocaleString()} clic${d.valor === 1 ? '' : 's'}`), d.detalle);
+                tip.classList.remove('oculto');
+                tip.style.left = (cx / W * 100) + '%';
+                tip.style.top = ((base - Math.max(altoBarra, 0)) / H * 100) + '%';
+                tip.style.marginTop = '-8px';
+                barra.classList.add('activa');
+            };
+            const ocultar = () => { tip.classList.add('oculto'); barra.classList.remove('activa'); };
+            zona.addEventListener('mouseenter', mostrar);
+            zona.addEventListener('mouseleave', ocultar);
+            svg.appendChild(zona);
+            svg.appendChild(barra);
+            const ultima = i === datos.length - 1;
+            if ((i % cadaEtiqueta === 0 && (ultima || datos.length - 1 - i >= cadaEtiqueta * 0.6)) || ultima) {
+                const t = svgEl('text', { x: cx, y: H - 8, 'text-anchor': 'middle', class: 'eje' });
+                t.textContent = d.etiqueta;
+                svg.appendChild(t);
+            }
         });
-        const datos = await res.json();
-        if (res.ok) alert('Sincronizacion completada:\n' + (datos.salida || datos.mensaje));
-        else alert('Error de sincronizacion:\n' + (datos.detalles || datos.error));
-    } catch (e) {
-        alert('Fallo de red al intentar sincronizar.');
+        contenedor.append(svg, tip);
+        return contenedor;
     }
-}
 
-// ============================================================
-//  SSE - TIEMPO REAL
-// ============================================================
-function iniciarSSE() {
-    if (sseConexion) { sseConexion.close(); sseConexion = null; }
-    const url = '/api/admin/eventos?' + new URLSearchParams({
-        admin_usuario: credenciales.usuario, admin_clave: credenciales.clave
-    });
-    sseConexion = new EventSource(url);
-    sseConexion.addEventListener('inicial', (e) => {
-        try {
-            const d = JSON.parse(e.data);
-            actualizarContadoresSSE(d);
-        } catch (_) {}
-    });
-    sseConexion.addEventListener('nueva_solicitud', () => {
-        cargarSolicitudes();
-    });
-    sseConexion.addEventListener('solicitud', () => {
-        cargarSolicitudes();
-    });
-    sseConexion.addEventListener('cloudvm', () => {
-        cargarCloudVMs();
-    });
-    sseConexion.addEventListener('usuario', () => {
-        cargarUsuarios();
-    });
-    sseConexion.addEventListener('configuracion', (e) => {
-        try {
-            const d = JSON.parse(e.data);
-            if (d.musica) configuracionSistema.musica = d.musica;
-            dibujarConfig();
-        } catch (_) {}
-    });
-    sseConexion.onerror = () => {
-        setTimeout(() => { if (sseConexion && sseConexion.readyState === EventSource.CLOSED) iniciarSSE(); }, 5000);
-    };
-}
-
-function actualizarContadoresSSE(d) {
-    const badge = document.getElementById('badge-solicitudes');
-    if (badge && d.solicitudesPendientes > 0) {
-        badge.style.display = 'inline';
-        badge.innerText = d.solicitudesPendientes;
-    } else if (badge) {
-        badge.style.display = 'none';
-    }
-}
-
-// ============================================================
-//  CONFIGURACION (tiers + musica + resumen)
-// ============================================================
-async function cargarConfig() {
-    try {
-        const res = await fetch('/api/admin/configuracion', { headers: cabecerasAdmin() });
-        if (res.ok) configuracionSistema = await res.json();
-        dibujarConfig();
-    } catch (e) { console.error(e); }
-}
-
-function dibujarConfig() {
-    const contenedor = document.getElementById('resumen-config');
-    if (!contenedor) return;
-    const conf = configuracionSistema || {};
-    const musica = conf.musica || { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 };
-    if (contenedor) {
-        contenedor.innerHTML = `
-            <div class="resumen-tarjeta">
-                <div class="resumen-numero">${musica.activa ? 'ON' : 'OFF'}</div>
-                <div class="resumen-etiqueta">MUSICA</div>
-            </div>
-            <div class="resumen-tarjeta">
-                <div class="resumen-numero">${window.ES_LOCAL ? 'LOCAL' : 'RENDER'}</div>
-                <div class="resumen-etiqueta">MODO</div>
-            </div>
-        `;
-    }
-    dibujarResumenAnuncios();
-}
-
-// ============================================================
-//  TIERS DE PATREON (dinamicos desde API)
-// ============================================================
-let patreonTiersCache = [];
-
-async function cargarPatreonTiers() {
-    try {
-        const res = await fetch('/api/admin/patreon-tiers', { headers: cabecerasAdmin() });
-        if (res.ok) {
-            patreonTiersCache = await res.json();
-            dibujarPatreonTiers();
+    // ============================================================
+    //  ENLACES
+    // ============================================================
+    async function vistaEnlaces(vista) {
+        await cargarContenido();
+        vaciar(vista);
+        const f = S.filtroEnlaces;
+        const buscar = entrada(f.texto, { class: 'entrada buscar', type: 'search', placeholder: 'Buscar por titulo, URL o descripcion...' });
+        const filtroCat = selector([['', 'Todas las categorias'], ['__sin', 'Sin categoria'], ...S.contenido.categorias.map(c => [c.id, c.nombre])], f.categoria);
+        const filtroEstado = selector([['', 'Todos'], ['visibles', 'Visibles'], ['ocultos', 'Ocultos'], ['nivel', 'Con nivel requerido'], ['destacados', 'Destacados']], f.estado);
+        const zonaLote = h('div');
+        const tabla = h('div', { class: 'tabla-envoltura' });
+        const actualizar = () => { f.texto = buscar.value; f.categoria = filtroCat.value; f.estado = filtroEstado.value; dibujarTablaEnlaces(tabla, zonaLote); };
+        buscar.addEventListener('input', actualizar);
+        filtroCat.addEventListener('change', actualizar);
+        filtroEstado.addEventListener('change', actualizar);
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'barra-herramientas' }, buscar, filtroCat, filtroEstado,
+                boton('Nuevo enlace', 'fa-solid fa-plus', 'btn-primario', () => editorEnlace(null))),
+            zonaLote, tabla));
+        if (!S.contenido.categorias.length) {
+            vista.insertBefore(h('div', { class: 'alerta alerta-info' }, icono('fa-solid fa-lightbulb'), h('div', null, 'Consejo: crea primero algunas ', h('a', { href: '#categorias' }, 'categorias'), ' para organizar tus enlaces.')), vista.firstChild);
         }
-    } catch (e) { console.error(e); }
-}
+        actualizar();
+    }
 
-async function actualizarTiersPatreon() {
-    const btn = document.getElementById('btn-actualizar-patreon');
-    if (btn) { btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ACTUALIZANDO...'; btn.disabled = true; }
-    try {
-        const res = await fetch('/api/admin/patreon-tiers/actualizar', {
-            method: 'POST', headers: cabecerasAdmin()
+    function enlacesFiltrados() {
+        const f = S.filtroEnlaces;
+        const q = f.texto.trim().toLowerCase();
+        return S.contenido.enlaces.filter(l => {
+            if (q && !(l.titulo.toLowerCase().includes(q) || l.url.toLowerCase().includes(q) || l.descripcion.toLowerCase().includes(q))) return false;
+            if (f.categoria === '__sin' && l.categorias.length) return false;
+            if (f.categoria && f.categoria !== '__sin' && !l.categorias.includes(f.categoria)) return false;
+            if (f.estado === 'visibles' && !l.visible) return false;
+            if (f.estado === 'ocultos' && l.visible) return false;
+            if (f.estado === 'nivel' && !l.tier) return false;
+            if (f.estado === 'destacados' && !l.destacado) return false;
+            return true;
         });
-        const d = await res.json();
-        if (res.ok) {
-            alert(d.mensaje || 'Tiers actualizados desde Patreon.');
-            cargarPatreonTiers();
-        } else {
-            alert(d.error || 'Error al actualizar tiers de Patreon.');
+    }
+
+    function chipCategoria(id) {
+        const c = S.contenido.categorias.find(x => x.id === id);
+        if (!c) return null;
+        const el = h('span', { class: 'insignia' }, icono(c.icono), c.nombre);
+        el.querySelector('i').style.color = colorSeguro(c.color, '#00e5ff');
+        return el;
+    }
+
+    function dibujarTablaEnlaces(contenedor, zonaLote) {
+        const lista = enlacesFiltrados();
+        const hayFiltro = Boolean(S.filtroEnlaces.texto || S.filtroEnlaces.categoria || S.filtroEnlaces.estado);
+        for (const id of [...S.seleccion]) if (!S.contenido.enlaces.some(l => l.id === id)) S.seleccion.delete(id);
+        dibujarLote(zonaLote, contenedor);
+        vaciar(contenedor);
+        if (!lista.length) {
+            contenedor.appendChild(h('div', { class: 'vacio' }, icono('fa-solid fa-link-slash'), S.contenido.enlaces.length ? 'Ningun enlace coincide con el filtro.' : 'Aun no hay enlaces. Pulsa "Nuevo enlace" para crear el primero.'));
+            return;
         }
-    } catch (e) { alert('Error de conexion con Patreon.'); }
-    finally { if (btn) { btn.innerHTML = '<i class="fa-solid fa-rotate"></i> ACTUALIZAR DESDE PATREON'; btn.disabled = false; } }
-}
-
-function dibujarPatreonTiers() {
-    const contenedor = document.getElementById('rejilla-patreon-tiers');
-    if (!contenedor) return;
-    if (patreonTiersCache.length === 0) {
-        contenedor.innerHTML = '<p class="lista-vacia">// No se encontraron tiers de Patreon. Verifica que tengas PATREON_CREATOR_ACCESS_TOKEN configurado o un usuario con Patreon vinculado, y presiona ACTUALIZAR.</p>';
-        return;
+        const todos = h('input', { type: 'checkbox', class: 'casilla', 'aria-label': 'Seleccionar todos', checked: lista.every(l => S.seleccion.has(l.id)) });
+        todos.addEventListener('change', () => { lista.forEach(l => todos.checked ? S.seleccion.add(l.id) : S.seleccion.delete(l.id)); dibujarTablaEnlaces(contenedor, zonaLote); });
+        const mover = async (id, dir) => {
+            const ids = S.contenido.enlaces.map(l => l.id);
+            const i = ids.indexOf(id);
+            const j = i + dir;
+            if (j < 0 || j >= ids.length) return;
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+            if (await accion(api('/api/admin/enlaces/orden', { metodo: 'POST', cuerpo: { ids } }))) {
+                const [a] = S.contenido.enlaces.splice(i, 1);
+                S.contenido.enlaces.splice(j, 0, a);
+                dibujarTablaEnlaces(contenedor, zonaLote);
+            }
+        };
+        contenedor.appendChild(h('table', { class: 'tabla' },
+            h('thead', null, h('tr', null, h('th', null, todos), h('th', { class: 'ocultar-movil' }, 'Orden'), h('th', null, 'Enlace'), h('th', { class: 'ocultar-movil' }, 'Categorias'), h('th', null, 'Nivel'), h('th', { class: 'num' }, 'Clics'), h('th', null, 'Visible'), h('th'))),
+            h('tbody', null, lista.map(l => {
+                const casilla = h('input', { type: 'checkbox', class: 'casilla', checked: S.seleccion.has(l.id), 'aria-label': 'Seleccionar ' + l.titulo });
+                casilla.addEventListener('change', () => { casilla.checked ? S.seleccion.add(l.id) : S.seleccion.delete(l.id); dibujarLote(zonaLote, contenedor); });
+                const visible = interruptor('', l.visible);
+                visible.style.margin = '0';
+                visible.input.addEventListener('change', async () => {
+                    const ok = await accion(api('/api/admin/enlaces/lote', { metodo: 'POST', cuerpo: { ids: [l.id], accion: visible.input.checked ? 'mostrar' : 'ocultar' } }), visible.input.checked ? 'Enlace visible.' : 'Enlace oculto.');
+                    if (ok) { l.visible = visible.input.checked; dibujarTablaEnlaces(contenedor, zonaLote); } else visible.input.checked = !visible.input.checked;
+                });
+                const src = urlSegura(l.imagen);
+                return h('tr', { class: l.visible ? '' : 'apagado' },
+                    h('td', null, casilla),
+                    h('td', { class: 'ocultar-movil' }, h('div', { class: 'fila', style: { gap: '2px' } },
+                        botonIcono('fa-solid fa-arrow-up', 'Subir', () => mover(l.id, -1)),
+                        botonIcono('fa-solid fa-arrow-down', 'Bajar', () => mover(l.id, 1)))),
+                    h('td', null, h('div', { class: 'fila' },
+                        src ? h('img', { class: 'miniatura', src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'miniatura' }, icono('fa-solid fa-image')),
+                        h('div', { style: { minWidth: 0 } },
+                            h('div', { class: 'celda-titulo' }, l.titulo, l.destacado ? h('span', { class: 'insignia insignia-oro', style: { marginLeft: '6px' } }, icono('fa-solid fa-star')) : null),
+                            h('a', { class: 'celda-url', href: urlSegura(l.url) || '#', target: '_blank', rel: 'noopener noreferrer' }, l.url)))),
+                    h('td', { class: 'ocultar-movil' }, h('div', { class: 'chips' }, l.categorias.map(chipCategoria))),
+                    h('td', null, l.tier ? h('span', { class: 'insignia insignia-oro' }, icono('fa-solid fa-crown'), nombreNivel(l.tier)) : h('span', { class: 'mudo pequeno' }, 'Libre')),
+                    h('td', { class: 'num' }, l.clics.toLocaleString()),
+                    h('td', null, visible),
+                    h('td', null, h('div', { class: 'acciones-fila' },
+                        botonIcono('fa-solid fa-pen', 'Editar', () => editorEnlace(l)),
+                        botonIcono('fa-solid fa-copy', 'Duplicar', () => editorEnlace({ ...l, id: null, titulo: l.titulo + ' (copia)' })),
+                        botonIcono('fa-solid fa-trash', 'Borrar', () => borrarEnlaces([l.id]), 'btn-peligro'))));
+            }))));
+        if (hayFiltro) contenedor.appendChild(h('p', { class: 'mini mudo' }, `Mostrando ${lista.length} de ${S.contenido.enlaces.length} enlaces. Las flechas de orden mueven el enlace en la lista completa.`));
     }
-    contenedor.innerHTML = '';
-    patreonTiersCache.forEach(t => {
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta tarjeta-tier-patreon';
-        const imagenHtml = t.imagen
-            ? `<div class="tier-imagen-preview"><img src="${escaparHtml(t.imagen)}" alt="${escaparHtml(t.nombre)}" style="max-width:100%;border-radius:4px;"></div>`
-            : `<div class="tier-imagen-preview" style="background:rgba(0,229,255,0.05);border:1px dashed var(--cian);border-radius:4px;padding:20px;text-align:center;color:var(--texto-mudo);font-size:12px;"><i class="fa-solid fa-image"></i><br>Sin imagen</div>`;
-        const beneficios = (t.beneficios || []).map(b => `<span class="insignia" style="margin:2px;border-color:var(--cian);color:var(--cian);">${escaparHtml(b)}</span>`).join(' ');
-        tarjeta.innerHTML = `
-            <div class="espacio-entre" style="margin-bottom:10px;">
-                <h4 class="tarjeta-titulo" style="color:var(--magenta);">${escaparHtml(t.nombre)}</h4>
-                <span class="insignia" style="border-color:#4dff88;color:#4dff88;">$${t.precio}/mes</span>
-            </div>
-            ${imagenHtml}
-            <div class="campo" style="margin-top:10px;">
-                <label class="etiqueta" style="font-size:11px;">URL de imagen del tier</label>
-                <input type="text" class="entrada" id="tier-img-${t.id}" value="${escaparHtml(t.imagen || '')}" placeholder="https://... o /uploads/...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" style="font-size:11px;">Mensaje para suscriptores</label>
-                <textarea class="area-texto" id="tier-msg-${t.id}" rows="2" placeholder="Mensaje que veran los suscriptores de este tier...">${escaparHtml(t.mensaje || '')}</textarea>
-            </div>
-            <div class="campo">
-                <label class="etiqueta" style="font-size:11px;">Beneficios (separados por coma)</label>
-                <input type="text" class="entrada" id="tier-beneficios-${t.id}" value="${escaparHtml((t.beneficios || []).join(', '))}" placeholder="Sin anuncios, Foto VIP, Contenido exclusivo...">
-            </div>
-            <div class="campo">
-                <label class="etiqueta" style="font-size:11px;">Correo de contacto (opcional)</label>
-                <input type="email" class="entrada" id="tier-correo-${t.id}" value="${escaparHtml(t.correo || '')}" placeholder="tu@email.com">
-            </div>
-            ${beneficios ? `<div style="margin-top:6px;">${beneficios}</div>` : ''}
-            <div class="grupo-botones" style="margin-top:8px;">
-                <button class="boton boton-pequeno boton-solido" onclick="guardarPatreonTier('${escaparHtml(t.id)}')"><i class="fa-solid fa-floppy-disk"></i> GUARDAR CONFIG</button>
-            </div>
-        `;
-        contenedor.appendChild(tarjeta);
-    });
-}
 
-async function guardarPatreonTier(id) {
-    const datos = {
-        id: id,
-        imagen: document.getElementById(`tier-img-${id}`).value.trim(),
-        mensaje: document.getElementById(`tier-msg-${id}`).value.trim(),
-        beneficios: document.getElementById(`tier-beneficios-${id}`).value.trim(),
-        correo: document.getElementById(`tier-correo-${id}`).value.trim()
-    };
-    const res = await fetch('/api/admin/patreon-tiers', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(datos)
-    });
-    if (res.ok) {
-        alert('Configuracion del tier guardada.');
-        cargarPatreonTiers();
-    } else {
-        const d = await res.json(); alert(d.error || 'Error al guardar.');
+    function dibujarLote(zona, tabla) {
+        vaciar(zona);
+        const n = S.seleccion.size;
+        if (!n) return;
+        const ids = [...S.seleccion];
+        const lote = async (cuerpo, msg) => {
+            const r = await accion(api('/api/admin/enlaces/lote', { metodo: 'POST', cuerpo: { ids, ...cuerpo } }), d => `${msg} (${d.afectados})`);
+            if (r) { await cargarContenido(); dibujarTablaEnlaces(tabla, zona); }
+        };
+        const nivel = selector([['', 'Asignar nivel...'], ...opcionesNivel()], '');
+        nivel.style.width = 'auto';
+        nivel.addEventListener('change', () => { if (nivel.value !== '') lote({ accion: 'tier', valor: Number(nivel.value) }, 'Nivel cambiado'); });
+        const cat = selector([['', 'Anadir categoria...'], ...S.contenido.categorias.map(c => [c.id, c.nombre])], '');
+        cat.style.width = 'auto';
+        cat.addEventListener('change', () => { if (cat.value) lote({ accion: 'categoria', valor: cat.value }, 'Categoria anadida'); });
+        zona.appendChild(h('div', { class: 'barra-lote' },
+            h('strong', null, `${n} seleccionado${n === 1 ? '' : 's'}`),
+            boton('Mostrar', 'fa-solid fa-eye', 'btn-sm', () => lote({ accion: 'mostrar' }, 'Enlaces visibles')),
+            boton('Ocultar', 'fa-solid fa-eye-slash', 'btn-sm', () => lote({ accion: 'ocultar' }, 'Enlaces ocultos')),
+            nivel, cat,
+            boton('Borrar', 'fa-solid fa-trash', 'btn-sm btn-peligro', () => borrarEnlaces(ids)),
+            boton('Quitar seleccion', null, 'btn-sm btn-fantasma', () => { S.seleccion.clear(); dibujarTablaEnlaces(tabla, zona); })));
     }
-}
 
-// ============================================================
-//  MUSICA
-// ============================================================
-function prepararModalMusica() {
-    const musica = configuracionSistema.musica || { url: '/musica/fondo.mp3', activa: false, volumen: 0.5 };
-    document.getElementById('musica-url').value = musica.url || '';
-    document.getElementById('musica-activa').checked = Boolean(musica.activa);
-    document.getElementById('musica-volumen').value = Math.round((musica.volumen || 0.5) * 100);
-    document.getElementById('modal-musica').classList.remove('oculto');
-}
-
-async function guardarMusica() {
-    const url = document.getElementById('musica-url').value.trim();
-    const activa = document.getElementById('musica-activa').checked;
-    const volumen = parseInt(document.getElementById('musica-volumen').value) || 50;
-    const res = await fetch('/api/admin/configuracion', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ musica: { url, activa, volumen: volumen / 100 } })
-    });
-    if (res.ok) { cerrarModal('modal-musica'); cargarConfig(); }
-    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
-}
-
-// ---------- Anuncios configurables ----------
-function prepararModalAnuncios() {
-    const ads = configuracionSistema.anuncios || { bannerUrl: '', bannerLink: '', bannerScript: '', directLink: '' };
-    document.getElementById('ads-banner-script').value = ads.bannerScript || '';
-    document.getElementById('ads-banner-url').value = ads.bannerUrl || '';
-    document.getElementById('ads-banner-link').value = ads.bannerLink || '';
-    document.getElementById('ads-direct-link').value = ads.directLink || '';
-    document.getElementById('modal-anuncios').classList.remove('oculto');
-}
-
-async function guardarAnuncios() {
-    const bannerScript = document.getElementById('ads-banner-script').value.trim();
-    const bannerUrl = document.getElementById('ads-banner-url').value.trim();
-    const bannerLink = document.getElementById('ads-banner-link').value.trim();
-    const directLink = document.getElementById('ads-direct-link').value.trim();
-    const res = await fetch('/api/admin/configuracion', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ anuncios: { bannerScript, bannerUrl, bannerLink, directLink } })
-    });
-    if (res.ok) { cerrarModal('modal-anuncios'); cargarConfig(); }
-    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
-}
-
-function dibujarResumenAnuncios() {
-    const contenedor = document.getElementById('resumen-anuncios');
-    if (!contenedor) return;
-    const ads = configuracionSistema.anuncios || {};
-    const activos = [];
-    if (ads.bannerScript) activos.push('Banner (script)');
-    else if (ads.bannerUrl && ads.bannerLink) activos.push('Banner superior');
-    if (ads.directLink) activos.push('Direct Link');
-    if (activos.length === 0) {
-        contenedor.innerHTML = `<div class="dato-indicador"><span class="dato-titulo">Sin anuncios configurados</span><span class="dato-valor acento-magenta">-</span></div>`;
-    } else {
-        contenedor.innerHTML = activos.map(a =>
-            `<div class="dato-indicador"><span class="dato-titulo">${a}</span><span class="dato-valor acento-cian">ACTIVO</span></div>`
-        ).join('');
+    async function borrarEnlaces(ids) {
+        const n = ids.length;
+        const titulo = n === 1 ? (S.contenido.enlaces.find(l => l.id === ids[0]) || {}).titulo : `${n} enlaces`;
+        if (!await dialogo({ titulo: 'Borrar ' + (n === 1 ? 'enlace' : 'enlaces'), mensaje: `Se borrara "${titulo}". Esta accion no se puede deshacer.`, confirmar: 'Borrar', peligro: true })) return;
+        const r = await accion(api('/api/admin/enlaces/lote', { metodo: 'POST', cuerpo: { ids, accion: 'borrar' } }), 'Enlace(s) borrado(s).');
+        if (r) { ids.forEach(id => S.seleccion.delete(id)); navegar(); }
     }
-}
 
-// ============================================================
-//  SOLICITUDES DE ENLACES
-// ============================================================
-async function cargarSolicitudes() {
-    try {
-        const res = await fetch('/api/admin/solicitudes', { headers: cabecerasAdmin() });
-        if (!res.ok) return;
-        const solicitudes = await res.json();
-        dibujarSolicitudes(solicitudes);
-    } catch (e) { console.error(e); }
-}
+    // Editor de enlaces con vista previa en vivo. "solicitud" = aprobar una solicitud
+    function editorEnlace(enlace, solicitud) {
+        const l = enlace || { titulo: '', url: '', imagen: '', descripcion: '', categorias: [], tier: 0, destacado: false, color: '', encuadre: { x: 50, y: 50, ajuste: 'cover' }, visible: true };
+        const enc = { x: 50, y: 50, ajuste: 'cover', ...(l.encuadre || {}) };
+        const titulo = entrada(l.titulo, { maxlength: 120, placeholder: 'Nombre del recurso', required: true });
+        const url = entrada(l.url, { type: 'url', maxlength: 2048, placeholder: 'https://...' });
+        const desc = areaTexto(l.descripcion, { maxlength: 600, rows: 3, placeholder: 'Descripcion breve (opcional)' });
+        const contDesc = h('div', { class: 'contador' });
+        contadorCaracteres(desc, contDesc, 600);
+        const imagen = campoSubida(l.imagen, 'image/png,image/jpeg,image/gif,image/webp', null);
+        const ajuste = selector([['cover', 'Recortar para llenar'], ['contain', 'Imagen completa'], ['fill', 'Estirar']], enc.ajuste);
+        const marcadas = new Set(l.categorias);
+        const cats = h('div', { class: 'selector-cats' }, S.contenido.categorias.length ? S.contenido.categorias.map(c => {
+            const chip = h('label', { class: 'chip-cat' + (marcadas.has(c.id) ? ' marcado' : '') }, h('input', { type: 'checkbox', checked: marcadas.has(c.id) }), icono(c.icono), c.nombre);
+            chip.style.setProperty('--c', colorSeguro(c.color, '#00e5ff'));
+            chip.querySelector('input').addEventListener('change', e => { e.target.checked ? marcadas.add(c.id) : marcadas.delete(c.id); chip.classList.toggle('marcado', e.target.checked); previa(); });
+            return chip;
+        }) : h('span', { class: 'mudo pequeno' }, 'No hay categorias. Crealas en la seccion Categorias.'));
+        const tier = selector(opcionesNivel(), l.tier);
+        const destacado = interruptor('Destacado', l.destacado, 'Muestra una estrella en la tarjeta');
+        const visible = interruptor('Visible en el portal', l.visible !== false, 'Desactivalo para guardarlo como borrador');
+        const usarColorCat = interruptor('Usar el color de la categoria', !l.color);
+        const color = h('input', { type: 'color', class: 'entrada-color', value: colorSeguro(l.color, '#00e5ff') });
+        const filaColor = h('div', { class: 'fila' }, color, h('span', { class: 'mudo pequeno' }, 'Color propio del enlace'));
 
-function dibujarSolicitudes(solicitudes) {
-    const rejilla = document.getElementById('rejilla-solicitudes');
-    const pendientes = solicitudes.filter(s => s.estado === 'pendiente');
-    const badge = document.getElementById('badge-solicitudes');
-    if (badge) {
-        if (pendientes.length > 0) { badge.style.display = 'inline'; badge.innerText = pendientes.length; }
-        else badge.style.display = 'none';
+        // Vista previa
+        const zonaImagen = h('div', { class: 'previa-imagen', title: 'Haz clic o arrastra para elegir el punto de enfoque' });
+        const previaTitulo = h('h4');
+        const previaDesc = h('p');
+        const previaCats = h('div', { class: 'chips' });
+        const previaTarjeta = h('div', { class: 'previa-enlace' }, zonaImagen, h('div', { class: 'previa-cuerpo' }, previaCats, previaTitulo, previaDesc));
+        function colorActual() {
+            if (!usarColorCat.input.checked) return color.value;
+            const c = S.contenido.categorias.find(x => marcadas.has(x.id));
+            return colorSeguro(c && c.color, colorSeguro(S.config && S.config.sitio.colorPrimario, '#00e5ff'));
+        }
+        function previa() {
+            previaTitulo.textContent = titulo.value || 'Titulo del enlace';
+            previaDesc.textContent = desc.value || 'Sin descripcion.';
+            vaciar(previaCats).append(...[...marcadas].map(chipCategoria).filter(Boolean));
+            previaTarjeta.style.borderColor = colorActual();
+            filaColor.classList.toggle('oculto', usarColorCat.input.checked);
+            vaciar(zonaImagen);
+            const src = urlSegura(imagen.input.value);
+            if (src) {
+                const img = h('img', { src, alt: '', referrerpolicy: 'no-referrer', style: { objectFit: ajuste.value, objectPosition: `${enc.x}% ${enc.y}%` } });
+                img.addEventListener('error', () => { vaciar(zonaImagen).appendChild(h('span', { class: 'mudo mini' }, 'No se pudo cargar la imagen')); });
+                zonaImagen.append(img, h('span', { class: 'foco', style: { left: enc.x + '%', top: enc.y + '%' } }));
+            } else {
+                zonaImagen.appendChild(h('span', { class: 'mudo mini' }, 'Sin imagen'));
+            }
+        }
+        let arrastrando = false;
+        const fijarFoco = e => {
+            if (!urlSegura(imagen.input.value)) return;
+            const r = zonaImagen.getBoundingClientRect();
+            enc.x = Math.round(Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)));
+            enc.y = Math.round(Math.min(100, Math.max(0, (e.clientY - r.top) / r.height * 100)));
+            previa();
+        };
+        zonaImagen.addEventListener('pointerdown', e => { arrastrando = true; zonaImagen.setPointerCapture(e.pointerId); fijarFoco(e); });
+        zonaImagen.addEventListener('pointermove', e => { if (arrastrando) fijarFoco(e); });
+        zonaImagen.addEventListener('pointerup', () => { arrastrando = false; });
+        [titulo, desc, imagen.input].forEach(x => x.addEventListener('input', previa));
+        [ajuste, color].forEach(x => x.addEventListener('input', previa));
+        usarColorCat.input.addEventListener('change', previa);
+
+        const probar = botonIcono('fa-solid fa-arrow-up-right-from-square', 'Abrir la URL en otra pestana', () => {
+            const u = urlSegura(url.value);
+            if (u) window.open(u, '_blank', 'noopener'); else toast('La URL no es valida (debe empezar por https://).', 'error');
+        });
+
+        const cuerpo = h('div', { class: 'editor' },
+            h('div', null,
+                solicitud ? h('div', { class: 'alerta alerta-info' }, icono('fa-solid fa-inbox'), h('div', null, `Solicitud de @${solicitud.autor}. Revisa los datos antes de aprobarla.`)) : null,
+                campo('Titulo', titulo),
+                campo('URL de destino', h('div', { class: 'subida' }, url, probar), 'Solo se aceptan enlaces http:// o https://'),
+                campo('Descripcion', h('div', null, desc, contDesc)),
+                campo('Imagen de portada', imagen, 'PNG, JPG, GIF o WEBP (max. 3 MB). Haz clic en la vista previa para ajustar el encuadre.'),
+                campo('Ajuste de la imagen', ajuste),
+                h('div', { class: 'campo' }, h('span', { class: 'etiqueta' }, 'Categorias'), cats),
+                campo('Nivel necesario para verlo', tier, 'Los usuarios con un nivel menor ven la tarjeta bloqueada, sin la URL.'),
+                destacado, visible, usarColorCat, filaColor),
+            h('div', { class: 'editor-previa' }, h('div', { class: 'etiqueta', style: { marginBottom: '8px' } }, 'Vista previa'), previaTarjeta));
+        previa();
+
+        const guardar = async (cerrar, botonEl) => {
+            const datos = {
+                titulo: titulo.value.trim(), url: url.value.trim(), descripcion: desc.value.trim(), imagen: imagen.input.value.trim(),
+                categorias: [...marcadas], tier: Number(tier.value), destacado: destacado.input.checked, visible: visible.input.checked,
+                color: usarColorCat.input.checked ? '' : color.value, encuadre: { x: enc.x, y: enc.y, ajuste: ajuste.value }
+            };
+            if (!datos.titulo) { titulo.focus(); return toast('El titulo es obligatorio.', 'error'); }
+            if (!urlSegura(datos.url) || datos.url.startsWith('/')) { url.focus(); return toast('La URL debe empezar por http:// o https://', 'error'); }
+            let promesa;
+            if (solicitud) promesa = api(`/api/admin/solicitudes/${encodeURIComponent(solicitud.id)}/aprobar`, { metodo: 'POST', cuerpo: datos });
+            else if (l.id) promesa = api('/api/admin/enlaces/' + encodeURIComponent(l.id), { metodo: 'PUT', cuerpo: datos });
+            else promesa = api('/api/admin/enlaces', { metodo: 'POST', cuerpo: datos });
+            const r = await accion(promesa, solicitud ? 'Solicitud aprobada y enlace publicado.' : (l.id ? 'Enlace actualizado.' : 'Enlace creado.'), botonEl);
+            if (r) { cerrar(); navegar(); }
+        };
+        const m = modal(solicitud ? 'Aprobar solicitud' : (l.id ? 'Editar enlace' : 'Nuevo enlace'), 'fa-solid fa-link', cuerpo, cerrar => [
+            h('span', { class: 'mudo mini', style: { marginRight: 'auto', alignSelf: 'center' } }, 'Ctrl + Enter para guardar'),
+            boton('Cancelar', null, 'btn-fantasma', cerrar),
+            boton(solicitud ? 'Aprobar y publicar' : 'Guardar', 'fa-solid fa-check', 'btn-primario', e => guardar(cerrar, e.currentTarget))
+        ], { ancho: true });
+        m.fondo.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) m.fondo.querySelector('.btn-primario').click(); });
     }
-    if (solicitudes.length === 0) {
-        rejilla.innerHTML = '<p class="lista-vacia">// Sin solicitudes de enlaces.</p>';
-        return;
+
+    // ============================================================
+    //  CATEGORIAS
+    // ============================================================
+    async function vistaCategorias(vista) {
+        await cargarContenido();
+        vaciar(vista);
+        const cats = S.contenido.categorias;
+        const cuenta = id => S.contenido.enlaces.filter(l => l.categorias.includes(id)).length;
+        const mover = async (i, dir) => {
+            const ids = cats.map(c => c.id);
+            const j = i + dir;
+            if (j < 0 || j >= ids.length) return;
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+            if (await accion(api('/api/admin/categorias/orden', { metodo: 'POST', cuerpo: { ids } }))) navegar();
+        };
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'bloque-cabecera' },
+                h('p', { class: 'bloque-sub', style: { margin: 0 } }, 'El orden de esta lista es el orden de los filtros en el portal. Las categorias sensibles piden confirmacion antes de mostrarse.'),
+                boton('Nueva categoria', 'fa-solid fa-plus', 'btn-primario', () => editorCategoria(null))),
+            cats.length ? h('div', { class: 'lista' }, cats.map((c, i) => h('div', { class: 'item', style: { alignItems: 'center' } },
+                h('div', { class: 'fila', style: { gap: '2px' } }, botonIcono('fa-solid fa-arrow-up', 'Subir', () => mover(i, -1)), botonIcono('fa-solid fa-arrow-down', 'Bajar', () => mover(i, 1))),
+                h('span', { class: 'marca-icono', style: { color: colorSeguro(c.color, '#00e5ff'), borderColor: colorSeguro(c.color, '#00e5ff') } }, icono(c.icono)),
+                h('div', { class: 'crecer' }, h('strong', null, c.nombre), h('div', { class: 'mini mudo' }, `${cuenta(c.id)} enlaces`)),
+                c.sensible ? h('span', { class: 'insignia insignia-aviso' }, icono('fa-solid fa-triangle-exclamation'), 'Sensible') : null,
+                botonIcono('fa-solid fa-pen', 'Editar', () => editorCategoria(c)),
+                botonIcono('fa-solid fa-trash', 'Borrar', () => borrarCategoria(c, cuenta(c.id)), 'btn-peligro'))))
+                : h('div', { class: 'vacio' }, icono('fa-solid fa-folder-open'), 'Aun no hay categorias.')));
     }
-    rejilla.innerHTML = '';
-    solicitudes.forEach(sol => {
-        const estados = { pendiente: 'PENDIENTE', aprobada: 'APROBADA', rechazada: 'RECHAZADA' };
-        const colores = { pendiente: '#ffd700', aprobada: '#4dff88', rechazada: '#ff4d4d' };
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta';
-        tarjeta.style.borderColor = colores[sol.estado] || '#555';
-        const acciones = sol.estado === 'pendiente' ? `
-            <div class="grupo-botones" style="border-top:1px solid var(--borde);padding-top:12px;">
-                <button class="boton boton-pequeno boton-verde" onclick="aprobarSolicitud('${escaparHtml(sol.id)}')"><i class="fa-solid fa-check"></i> APROBAR</button>
-                <button class="boton boton-pequeno boton-magenta" onclick="rechazarSolicitud('${escaparHtml(sol.id)}')"><i class="fa-solid fa-xmark"></i> RECHAZAR</button>
-            </div>` : '';
-        tarjeta.innerHTML = `
-            <div class="espacio-entre">
-                <span class="texto-cian texto-mono" style="font-size:12px; font-weight:700;">@${escaparHtml(sol.autor)}</span>
-                <span class="insignia" style="border-color:${colores[sol.estado]};color:${colores[sol.estado]};">${estados[sol.estado]}</span>
-            </div>
-            <h4 class="tarjeta-titulo">${escaparHtml(sol.titulo)}</h4>
-            <p class="texto-cian texto-mono" style="font-size:11px;word-break:break-all;">${escaparHtml(sol.url)}</p>
-            ${sol.descripcion ? `<p class="tarjeta-texto">${escaparHtml(sol.descripcion)}</p>` : ''}
-            <p class="texto-mudo texto-mono" style="font-size:10px;">${new Date(sol.fecha).toLocaleString()}</p>
-            ${sol.motivoRechazo ? `<p class="tarjeta-texto" style="color:#ff4d4d;">Motivo: ${escaparHtml(sol.motivoRechazo)}</p>` : ''}
-            ${acciones}`;
-        rejilla.appendChild(tarjeta);
-    });
-}
 
-async function aprobarSolicitud(id) {
-    const res = await fetch(`/api/admin/solicitudes/${escaparHtml(id)}/aprobar`, {
-        method: 'POST', headers: cabecerasAdmin()
-    });
-    if (res.ok) { cargarSolicitudes(); cargarContenido(); }
-    else { const d = await res.json(); alert(d.error || 'Error.'); }
-}
-
-async function rechazarSolicitud(id) {
-    const motivo = prompt('Motivo del rechazo (opcional):');
-    if (motivo === null) return;
-    const res = await fetch(`/api/admin/solicitudes/${escaparHtml(id)}/rechazar`, {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ motivo })
-    });
-    if (res.ok) cargarSolicitudes();
-    else { const d = await res.json(); alert(d.error || 'Error.'); }
-}
-
-// ============================================================
-//  CLOUD VMs
-// ============================================================
-async function cargarCloudVMs() {
-    try {
-        const res = await fetch('/api/admin/cloudvms', { headers: cabecerasAdmin() });
-        if (!res.ok) return;
-        const vms = await res.json();
-        dibujarCloudVMs(vms);
-    } catch (e) { console.error(e); }
-}
-
-function dibujarCloudVMs(vms) {
-    window._cloudvmsCache = vms;
-    const rejilla = document.getElementById('rejilla-cloudvms');
-    if (vms.length === 0) {
-        rejilla.innerHTML = '<p class="lista-vacia">// Sin Cloud VMs registradas.</p>';
-        return;
+    function editorCategoria(c) {
+        const nombre = entrada(c ? c.nombre : '', { maxlength: 40, placeholder: 'Ej. Juegos' });
+        const ico = selectorIcono(c ? c.icono : 'fa-solid fa-folder');
+        const color = h('input', { type: 'color', class: 'entrada-color', value: colorSeguro(c && c.color, '#00e5ff') });
+        const sensible = interruptor('Contenido sensible', c && c.sensible, 'Sus enlaces solo se ven dentro de la categoria y tras aceptar un aviso.');
+        modal(c ? 'Editar categoria' : 'Nueva categoria', 'fa-solid fa-folder', h('div', null,
+            campo('Nombre', nombre), h('div', { class: 'campo' }, h('span', { class: 'etiqueta' }, 'Icono'), ico), campo('Color', color), sensible),
+            cerrar => [boton('Cancelar', null, 'btn-fantasma', cerrar), boton('Guardar', 'fa-solid fa-check', 'btn-primario', async e => {
+                const datos = { nombre: nombre.value.trim(), icono: ico.input.value.trim(), color: color.value, sensible: sensible.input.checked };
+                if (!datos.nombre) return toast('El nombre es obligatorio.', 'error');
+                const r = await accion(c ? api('/api/admin/categorias/' + encodeURIComponent(c.id), { metodo: 'PUT', cuerpo: datos }) : api('/api/admin/categorias', { metodo: 'POST', cuerpo: datos }), 'Categoria guardada.', e.currentTarget);
+                if (r) { cerrar(); navegar(); }
+            })]);
     }
-    rejilla.innerHTML = '';
-    vms.forEach(vm => {
-        const tarjeta = document.createElement('div');
-        tarjeta.className = 'tarjeta';
-        tarjeta.style.borderColor = vm.activa ? '#4dff88' : '#555';
-        const tipoLabels = { local: 'LOCAL', aws: 'AWS', gcp: 'GCP', azure: 'AZURE', digitalocean: 'DO', linode: 'LINODE', vultr: 'VULTR', otro: 'OTRO' };
-        tarjeta.innerHTML = `
-            <div class="espacio-entre">
-                <h4 class="tarjeta-titulo">${escaparHtml(vm.nombre)}</h4>
-                <span class="insignia" style="border-color:${vm.activa ? '#4dff88' : '#555'};color:${vm.activa ? '#4dff88' : '#888'};">${vm.activa ? 'ACTIVA' : 'INACTIVA'}</span>
-            </div>
-            <p class="texto-mudo texto-mono" style="font-size:11px;"><i class="fa-solid fa-server"></i> ${tipoLabels[vm.tipo] || escaparHtml(vm.tipo || 'N/A')} ${vm.region ? `| ${escaparHtml(vm.region)}` : ''}</p>
-            <p class="texto-cian texto-mono" style="font-size:12px;"><i class="fa-solid fa-network-wired"></i> ${escaparHtml(vm.ip || 'N/A')}${vm.puerto && vm.puerto !== 22 ? ':' + vm.puerto : ''}</p>
-            <p class="texto-mudo texto-mono" style="font-size:11px;"><i class="fa-solid fa-user"></i> ${escaparHtml(vm.usuario || 'root')} ${vm.keyPair ? `| <i class="fa-solid fa-key"></i> ${escaparHtml(vm.keyPair)}` : ''}</p>
-            ${vm.urlPanel ? `<p class="texto-mudo texto-mono" style="font-size:11px;"><i class="fa-solid fa-globe"></i> <a href="${escaparHtml(vm.urlPanel)}" target="_blank" rel="noopener" style="color:var(--cian);">Panel</a></p>` : ''}
-            ${vm.notas ? `<p class="tarjeta-texto">${escaparHtml(vm.notas)}</p>` : ''}
-            <div class="grupo-botones" style="border-top:1px solid var(--borde);padding-top:12px;">
-                <button class="boton boton-pequeno" onclick="prepararModalCloudVM('${escaparHtml(vm.id)}')"><i class="fa-solid fa-pen"></i> EDITAR</button>
-                <button class="boton boton-pequeno boton-magenta" onclick="eliminarCloudVM('${escaparHtml(vm.id)}')"><i class="fa-solid fa-trash"></i> BORRAR</button>
-            </div>`;
-        rejilla.appendChild(tarjeta);
-    });
-}
 
-async function prepararModalCloudVM(id = null) {
-    let vms = [];
-    try {
-        const res = await fetch('/api/admin/cloudvms', { headers: cabecerasAdmin() });
-        if (res.ok) vms = await res.json();
-    } catch (e) {}
-    const vm = id ? vms.find(v => v.id === id) : {};
-    document.getElementById('cloudvm-id').value = vm.id || '';
-    document.getElementById('cloudvm-nombre').value = vm.nombre || '';
-    document.getElementById('cloudvm-tipo').value = vm.tipo || 'otro';
-    document.getElementById('cloudvm-ip').value = vm.ip || '';
-    document.getElementById('cloudvm-puerto').value = vm.puerto || 22;
-    document.getElementById('cloudvm-usuario').value = vm.usuario || '';
-    document.getElementById('cloudvm-clave').value = vm.clave || '';
-    document.getElementById('cloudvm-panel').value = vm.urlPanel || '';
-    document.getElementById('cloudvm-region').value = vm.region || '';
-    document.getElementById('cloudvm-keypair').value = vm.keyPair || '';
-    document.getElementById('cloudvm-notas').value = vm.notas || '';
-    document.getElementById('cloudvm-activa').checked = vm.activa !== false;
-    document.getElementById('modal-cloudvm').classList.remove('oculto');
-}
+    async function borrarCategoria(c, enlaces) {
+        if (!await dialogo({ titulo: 'Borrar categoria', mensaje: `Se borrara la categoria "${c.nombre}". Sus enlaces no se borran: solo pierden esta categoria.`, confirmar: 'Borrar categoria', peligro: true })) return;
+        let borrarEnlaces = false;
+        if (enlaces) {
+            borrarEnlaces = Boolean(await dialogo({ titulo: '¿Y sus enlaces?', mensaje: `¿Quieres borrar tambien los enlaces que SOLO estan en "${c.nombre}"? Los que tengan otras categorias se conservan.`, confirmar: 'Si, borrarlos', cancelar: 'No, conservarlos', peligro: true }));
+        }
+        const r = await accion(api('/api/admin/categorias/' + encodeURIComponent(c.id), { metodo: 'DELETE', cuerpo: { borrarEnlaces } }), d => `Categoria borrada${d.enlacesBorrados ? ` y ${d.enlacesBorrados} enlaces` : ''}.`);
+        if (r) navegar();
+    }
 
-async function guardarCloudVM() {
-    const vm = {
-        id: document.getElementById('cloudvm-id').value || undefined,
-        nombre: document.getElementById('cloudvm-nombre').value.trim(),
-        tipo: document.getElementById('cloudvm-tipo').value,
-        ip: document.getElementById('cloudvm-ip').value.trim(),
-        puerto: parseInt(document.getElementById('cloudvm-puerto').value) || 22,
-        usuario: document.getElementById('cloudvm-usuario').value.trim(),
-        clave: document.getElementById('cloudvm-clave').value.trim(),
-        urlPanel: document.getElementById('cloudvm-panel').value.trim(),
-        region: document.getElementById('cloudvm-region').value.trim(),
-        keyPair: document.getElementById('cloudvm-keypair').value.trim(),
-        notas: document.getElementById('cloudvm-notas').value.trim(),
-        activa: document.getElementById('cloudvm-activa').checked
-    };
-    if (!vm.nombre) return alert('El nombre es obligatorio.');
-    const res = await fetch('/api/admin/cloudvms', {
-        method: 'POST',
-        headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(vm)
-    });
-    if (res.ok) { cerrarModal('modal-cloudvm'); cargarCloudVMs(); }
-    else { const d = await res.json(); alert(d.error || 'Error al guardar.'); }
-}
+    // ============================================================
+    //  SOLICITUDES
+    // ============================================================
+    async function vistaSolicitudes(vista) {
+        await cargarContenido();
+        const r = await api('/api/admin/solicitudes');
+        if (!r.ok) return;
+        vaciar(vista);
+        const pendientes = r.datos.filter(x => x.estado === 'pendiente');
+        const revisadas = r.datos.filter(x => x.estado !== 'pendiente');
+        const pest = S.pestanaSolicitudes;
+        const lista = pest === 'pendiente' ? pendientes : revisadas;
+        vista.appendChild(h('div', { class: 'pestanas', style: { maxWidth: '420px' } },
+            h('button', { class: 'pestana' + (pest === 'pendiente' ? ' activa' : ''), onClick: () => { S.pestanaSolicitudes = 'pendiente'; navegar(); } }, `Pendientes (${pendientes.length})`),
+            h('button', { class: 'pestana' + (pest !== 'pendiente' ? ' activa' : ''), onClick: () => { S.pestanaSolicitudes = 'historial'; navegar(); } }, `Historial (${revisadas.length})`)));
+        if (!lista.length) return vista.appendChild(h('div', { class: 'vacio' }, icono('fa-solid fa-inbox'), pest === 'pendiente' ? 'No hay solicitudes pendientes.' : 'El historial esta vacio.'));
+        const colores = { pendiente: 'insignia-aviso', aprobada: 'insignia-exito', rechazada: 'insignia-peligro' };
+        vista.appendChild(h('div', { class: 'lista' }, lista.map(x => h('div', { class: 'item' },
+            h('div', { class: 'crecer' },
+                h('div', { class: 'fila envolver' }, h('strong', null, x.titulo), h('span', { class: 'insignia ' + colores[x.estado] }, x.estado), x.categoria ? chipCategoria(x.categoria) : null),
+                h('a', { class: 'celda-url', href: urlSegura(x.url) || '#', target: '_blank', rel: 'noopener noreferrer' }, x.url),
+                x.descripcion ? h('p', { class: 'tenue pequeno' }, x.descripcion) : null,
+                x.motivoRechazo ? h('p', { class: 'mini mudo' }, 'Motivo del rechazo: ' + x.motivoRechazo) : null,
+                h('div', { class: 'mini mudo', style: { marginTop: '6px' } }, `@${x.autor} · ${fechaCorta(x.fecha)}`)),
+            x.estado === 'pendiente'
+                ? h('div', { class: 'pila', style: { gap: '6px' } },
+                    boton('Revisar y aprobar', 'fa-solid fa-check', 'btn-primario btn-sm', () => editorEnlace({ titulo: x.titulo, url: x.url, descripcion: x.descripcion, categorias: x.categoria ? [x.categoria] : [], tier: 0, visible: true }, x)),
+                    boton('Rechazar', 'fa-solid fa-xmark', 'btn-peligro btn-sm', async () => {
+                        const motivo = await dialogo({ titulo: 'Rechazar solicitud', mensaje: 'El usuario vera el motivo en "Mis solicitudes".', confirmar: 'Rechazar', peligro: true, campo: { etiqueta: 'Motivo (opcional)', multilinea: true, max: 300 } });
+                        if (motivo === null) return;
+                        if (await accion(api(`/api/admin/solicitudes/${encodeURIComponent(x.id)}/rechazar`, { metodo: 'POST', cuerpo: { motivo } }), 'Solicitud rechazada.')) navegar();
+                    }))
+                : botonIcono('fa-solid fa-trash', 'Quitar del historial', async () => { if (await accion(api('/api/admin/solicitudes/' + encodeURIComponent(x.id), { metodo: 'DELETE' }))) navegar(); }, 'btn-peligro')))));
+    }
 
-async function eliminarCloudVM(id) {
-    if (!confirm('Eliminar esta VM?')) return;
-    await fetch(`/api/admin/cloudvms/${escaparHtml(id)}`, {
-        method: 'DELETE', headers: cabecerasAdmin()
-    });
-    cargarCloudVMs();
-}
-
-// ============================================================
-//  IMPORT / EXPORT PARCIAL
-// ============================================================
-function exportarParcial(tipo) {
-    const params = new URLSearchParams({ admin_usuario: credenciales.usuario, admin_clave: credenciales.clave });
-    window.location.href = `/api/admin/exportar/${escaparHtml(tipo)}?${params.toString()}`;
-}
-
-function importarParcial(tipo, evento) {
-    const archivo = evento.target.files[0];
-    if (!archivo) return;
-    const lector = new FileReader();
-    lector.onload = async (e) => {
-        try {
-            const json = JSON.parse(e.target.result);
-            const datos = Array.isArray(json) ? json : (json.datos || []);
-            const res = await fetch(`/api/admin/importar/${escaparHtml(tipo)}`, {
-                method: 'POST',
-                headers: cabecerasAdmin({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify(datos)
+    // ============================================================
+    //  COMENTARIOS
+    // ============================================================
+    async function vistaComentarios(vista) {
+        const r = await api('/api/admin/comentarios');
+        if (!r.ok) return;
+        vaciar(vista);
+        const seleccion = new Set();
+        const buscar = entrada('', { class: 'entrada buscar', type: 'search', placeholder: 'Buscar por texto o autor...' });
+        const zonaLote = h('div');
+        const lista = h('div', { class: 'lista' });
+        const dibujar = () => {
+            const q = buscar.value.trim().toLowerCase();
+            const filtrados = r.datos.filter(c => !q || c.texto.toLowerCase().includes(q) || c.autor.toLowerCase().includes(q));
+            vaciar(zonaLote);
+            if (seleccion.size) zonaLote.appendChild(h('div', { class: 'barra-lote' }, h('strong', null, `${seleccion.size} seleccionados`),
+                boton('Borrar seleccionados', 'fa-solid fa-trash', 'btn-sm btn-peligro', async () => {
+                    if (!await dialogo({ titulo: 'Borrar comentarios', mensaje: `Se borraran ${seleccion.size} comentarios.`, confirmar: 'Borrar', peligro: true })) return;
+                    if (await accion(api('/api/admin/comentarios/lote', { metodo: 'POST', cuerpo: { ids: [...seleccion] } }), 'Comentarios borrados.')) navegar();
+                }),
+                boton('Quitar seleccion', null, 'btn-sm btn-fantasma', () => { seleccion.clear(); dibujar(); })));
+            vaciar(lista);
+            if (!filtrados.length) return lista.appendChild(h('div', { class: 'vacio' }, icono('fa-regular fa-comments'), 'No hay comentarios.'));
+            filtrados.slice(0, 300).forEach(c => {
+                const casilla = h('input', { type: 'checkbox', class: 'casilla', checked: seleccion.has(c.id), 'aria-label': 'Seleccionar comentario' });
+                casilla.addEventListener('change', () => { casilla.checked ? seleccion.add(c.id) : seleccion.delete(c.id); dibujar(); });
+                lista.appendChild(h('div', { class: 'item' }, casilla, avatar(c.autor, '', 34),
+                    h('div', { class: 'crecer' },
+                        h('div', { class: 'fila envolver' }, h('strong', null, '@' + c.autor), h('span', { class: 'mini mudo' }, fechaCorta(c.fecha) + (c.editadoEn ? ' · editado' : '')), h('span', { class: 'mini mudo' }, `${c.texto.length} caracteres`)),
+                        h('p', null, c.texto)),
+                    botonIcono('fa-solid fa-pen', 'Editar', async () => {
+                        const texto = await dialogo({ titulo: 'Editar comentario', confirmar: 'Guardar', campo: { multilinea: true, valor: c.texto, max: 2000 } });
+                        if (texto === null) return;
+                        if (await accion(api('/api/admin/comentarios/' + encodeURIComponent(c.id), { metodo: 'PUT', cuerpo: { texto } }), 'Comentario editado.')) navegar();
+                    }),
+                    botonIcono('fa-solid fa-trash', 'Borrar', async () => {
+                        if (!await dialogo({ titulo: 'Borrar comentario', mensaje: 'Esta accion no se puede deshacer.', confirmar: 'Borrar', peligro: true })) return;
+                        if (await accion(api('/api/admin/comentarios/' + encodeURIComponent(c.id), { metodo: 'DELETE' }), 'Comentario borrado.')) navegar();
+                    }, 'btn-peligro')));
             });
-            const d = await res.json();
-            if (res.ok) { alert(d.mensaje || 'Importacion exitosa.'); cargarTodo(); }
-            else alert('Error: ' + (d.error || 'No se pudo importar.'));
-        } catch (err) { alert('Archivo JSON invalido.'); }
-        evento.target.value = '';
-    };
-    lector.readAsText(archivo);
-}
+        };
+        buscar.addEventListener('input', dibujar);
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'barra-herramientas' }, buscar, h('a', { class: 'btn btn-fantasma', href: '#comunidad' }, icono('fa-solid fa-sliders'), 'Limites de comentarios')),
+            zonaLote, lista));
+        dibujar();
+    }
 
-// ---------- Arranque: reintentar sesion guardada ----------
-if (credenciales.usuario && credenciales.clave) {
-    autenticarAdmin();
-}
+    // ============================================================
+    //  USUARIOS
+    // ============================================================
+    async function vistaUsuarios(vista) {
+        const [r, rb] = await Promise.all([api('/api/admin/usuarios'), api('/api/admin/baneados')]);
+        if (!r.ok) return;
+        S.contenido.niveles = r.datos.niveles;
+        vaciar(vista);
+        const buscar = entrada('', { class: 'entrada buscar', type: 'search', placeholder: 'Buscar usuario...' });
+        const filtro = selector([['', 'Todos'], ['linea', 'En linea'], ['suscriptores', 'Con nivel'], ['baneados', 'Baneados']], '');
+        const tabla = h('div', { class: 'tabla-envoltura' });
+        const dibujar = () => {
+            const q = buscar.value.trim().toLowerCase();
+            const lista = r.datos.usuarios.filter(u => (!q || u.nombre.toLowerCase().includes(q))
+                && (filtro.value !== 'linea' || u.enLinea) && (filtro.value !== 'suscriptores' || u.nivel > 0) && (filtro.value !== 'baneados' || u.baneado))
+                .sort((a, b) => Number(b.enLinea) - Number(a.enLinea) || new Date(b.creadoEn) - new Date(a.creadoEn));
+            vaciar(tabla);
+            if (!lista.length) return tabla.appendChild(h('div', { class: 'vacio' }, icono('fa-solid fa-user-slash'), 'No hay usuarios.'));
+            tabla.appendChild(h('table', { class: 'tabla' },
+                h('thead', null, h('tr', null, h('th', null, 'Usuario'), h('th', null, 'Nivel'), h('th', { class: 'ocultar-movil' }, 'Registro'), h('th', { class: 'ocultar-movil' }, 'Ultima vez'), h('th', null, 'Estado'), h('th'))),
+                h('tbody', null, lista.map(u => h('tr', null,
+                    h('td', null, h('div', { class: 'fila' }, avatar(u.nombre, u.fotoPerfil, 32), h('div', null, h('div', { class: 'fila', style: { gap: '6px' } }, h('span', { class: 'punto' + (u.enLinea ? ' on' : ''), title: u.enLinea ? 'En linea' : 'Desconectado' }), h('strong', null, u.nombre)), h('div', { class: 'mini mudo' }, `${u.comentarios} comentarios`)))),
+                    h('td', null, u.nivel ? h('span', { class: 'insignia insignia-oro' }, icono('fa-solid fa-crown'), nombreNivel(u.nivel)) : h('span', { class: 'mudo pequeno' }, 'Gratis'),
+                        u.patreon.vinculado ? h('div', { class: 'mini ' + (u.patreon.activo ? 'tenue' : 'mudo') }, icono('fa-brands fa-patreon'), u.patreon.activo ? ' ' + (u.patreon.tierNombre || 'Activo') : ' Sin plan') : null,
+                        u.nivelManual ? h('div', { class: 'mini mudo' }, 'Manual: ' + nombreNivel(u.nivelManual)) : null),
+                    h('td', { class: 'ocultar-movil pequeno tenue' }, fechaRelativa(u.creadoEn)),
+                    h('td', { class: 'ocultar-movil pequeno tenue' }, u.enLinea ? 'ahora' : fechaRelativa(u.vistoEn)),
+                    h('td', null, h('div', { class: 'chips' },
+                        u.baneado ? h('span', { class: 'insignia insignia-peligro', title: u.motivoBaneo }, icono('fa-solid fa-ban'), 'Baneado') : null,
+                        u.expulsion ? h('span', { class: 'insignia insignia-aviso', title: u.expulsion.motivo }, 'Expulsado') : null,
+                        u.sinAnuncios ? h('span', { class: 'insignia' }, 'Sin anuncios') : null)),
+                    h('td', null, h('div', { class: 'acciones-fila' },
+                        botonIcono('fa-solid fa-user-pen', 'Editar', () => editorUsuario(u)),
+                        botonIcono('fa-solid fa-key', 'Cambiar clave', () => cambiarClaveUsuario(u)),
+                        botonIcono('fa-solid fa-right-from-bracket', 'Expulsar (cerrar sesion)', () => expulsarUsuario(u)),
+                        botonIcono(u.baneado ? 'fa-solid fa-unlock' : 'fa-solid fa-ban', u.baneado ? 'Quitar baneo' : 'Banear', () => banearUsuario(u), u.baneado ? 'btn-fantasma' : 'btn-peligro'),
+                        botonIcono('fa-solid fa-trash', 'Borrar cuenta', () => borrarUsuario(u), 'btn-peligro'))))))));
+        };
+        buscar.addEventListener('input', dibujar);
+        filtro.addEventListener('change', dibujar);
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'alerta alerta-info' }, icono('fa-solid fa-lock'), h('div', null, 'Las claves de los usuarios se guardan cifradas con hash: nadie puede verlas, tampoco la administracion. Puedes asignar una clave nueva con el boton de la llave.')),
+            h('div', { class: 'barra-herramientas' }, buscar, filtro), tabla));
+        dibujar();
+
+        const baneados = rb.ok ? rb.datos : [];
+        vista.appendChild(bloque('Dispositivos bloqueados', 'fa-solid fa-mobile-screen', 'Bloquear el dispositivo impide crear cuentas nuevas desde el mismo navegador.',
+            baneados.length ? h('div', { class: 'lista' }, baneados.map(b => h('div', { class: 'item', style: { alignItems: 'center' } },
+                h('div', { class: 'crecer' }, h('strong', null, b.nombre ? '@' + b.nombre : 'Dispositivo'), h('div', { class: 'mini mudo mono' }, b.dispositivoId), h('div', { class: 'mini tenue' }, 'Motivo: ' + b.motivo)),
+                boton('Desbloquear', 'fa-solid fa-unlock', 'btn-sm', async () => { if (await accion(api('/api/admin/baneados/' + encodeURIComponent(b.dispositivoId), { metodo: 'DELETE' }), 'Dispositivo desbloqueado.')) navegar(); }))))
+                : h('div', { class: 'vacio' }, 'No hay dispositivos bloqueados.')));
+    }
+
+    function editorUsuario(u) {
+        const nombre = entrada(u.nombre, { maxlength: 24 });
+        const nivel = selector(opcionesNivel(), u.nivelManual);
+        const sinAnuncios = interruptor('Sin anuncios (forzado)', u.sinAnunciosForzado, 'Quita los anuncios aunque no tenga suscripcion.');
+        modal('Editar @' + u.nombre, 'fa-solid fa-user-pen', h('div', null,
+            campo('Nombre de usuario', nombre),
+            campo('Nivel asignado manualmente', nivel, 'Se suma a Patreon: el usuario tendra el mayor de los dos. Util para regalar acceso.'),
+            sinAnuncios),
+            cerrar => [boton('Cancelar', null, 'btn-fantasma', cerrar), boton('Guardar', 'fa-solid fa-check', 'btn-primario', async e => {
+                const r = await accion(api('/api/admin/usuarios/' + encodeURIComponent(u.id), { metodo: 'PUT', cuerpo: { nombre: nombre.value.trim(), nivelManual: Number(nivel.value), sinAnunciosForzado: sinAnuncios.input.checked } }), 'Usuario actualizado.', e.currentTarget);
+                if (r) { cerrar(); navegar(); }
+            })]);
+    }
+
+    function cambiarClaveUsuario(u) {
+        const nueva = entrada('', { type: 'password', autocomplete: 'new-password', minlength: 6, maxlength: 128 });
+        const repetir = entrada('', { type: 'password', autocomplete: 'new-password' });
+        modal('Nueva clave para @' + u.nombre, 'fa-solid fa-key', h('div', null,
+            h('p', { class: 'tenue pequeno', style: { marginTop: 0 } }, 'La clave se guardara cifrada y no podras volver a verla. Comunicasela al usuario por un medio seguro. Se cerraran todas sus sesiones.'),
+            campo('Clave nueva', nueva, 'Minimo 6 caracteres.'), campo('Repite la clave', repetir)),
+            cerrar => [boton('Cancelar', null, 'btn-fantasma', cerrar), boton('Cambiar clave', 'fa-solid fa-key', 'btn-primario', async e => {
+                if (nueva.value.length < 6) return toast('La clave debe tener al menos 6 caracteres.', 'error');
+                if (nueva.value !== repetir.value) return toast('Las claves no coinciden.', 'error');
+                const r = await accion(api(`/api/admin/usuarios/${encodeURIComponent(u.id)}/clave`, { metodo: 'POST', cuerpo: { nueva: nueva.value } }), d => d.mensaje, e.currentTarget);
+                if (r) cerrar();
+            })]);
+    }
+
+    async function expulsarUsuario(u) {
+        const motivo = await dialogo({ titulo: 'Expulsar a @' + u.nombre, mensaje: 'Se cerrara su sesion. Podra volver a entrar y vera el motivo.', confirmar: 'Expulsar', peligro: true, campo: { etiqueta: 'Motivo', multilinea: true, max: 300 } });
+        if (motivo === null) return;
+        if (await accion(api(`/api/admin/usuarios/${encodeURIComponent(u.id)}/expulsar`, { metodo: 'POST', cuerpo: { motivo } }), 'Usuario expulsado.')) navegar();
+    }
+
+    async function banearUsuario(u) {
+        if (u.baneado) {
+            if (!await dialogo({ titulo: 'Quitar baneo', mensaje: `@${u.nombre} podra volver a entrar.`, confirmar: 'Quitar baneo' })) return;
+            if (await accion(api(`/api/admin/usuarios/${encodeURIComponent(u.id)}/banear`, { metodo: 'POST', cuerpo: { banear: false } }), 'Baneo retirado.')) navegar();
+            return;
+        }
+        const motivo = await dialogo({ titulo: 'Banear a @' + u.nombre, mensaje: 'Se bloquearan la cuenta y su dispositivo. Vera el motivo al intentar entrar.', confirmar: 'Banear', peligro: true, campo: { etiqueta: 'Motivo', multilinea: true, max: 300 } });
+        if (motivo === null) return;
+        if (await accion(api(`/api/admin/usuarios/${encodeURIComponent(u.id)}/banear`, { metodo: 'POST', cuerpo: { banear: true, motivo } }), 'Usuario baneado.')) navegar();
+    }
+
+    async function borrarUsuario(u) {
+        if (!await dialogo({ titulo: 'Borrar cuenta de @' + u.nombre, mensaje: 'Se borraran la cuenta y sus comentarios, y se desbloqueara su dispositivo. No se puede deshacer.', confirmar: 'Borrar cuenta', peligro: true })) return;
+        if (await accion(api('/api/admin/usuarios/' + encodeURIComponent(u.id), { metodo: 'DELETE' }), 'Cuenta borrada.')) navegar();
+    }
+
+    // ============================================================
+    //  REGISTRO Y LIMITES
+    // ============================================================
+    async function vistaComunidad(vista) {
+        const c = await cargarConfig();
+        vaciar(vista);
+        const modo = selector([['abierto', 'Abierto: cualquiera puede registrarse'], ['pin', 'Con PIN: hace falta un codigo'], ['cerrado', 'Cerrado: nadie puede registrarse']], c.registro.modo);
+        const pin = entrada('', { type: 'password', autocomplete: 'new-password', maxlength: 64, placeholder: c.registro.tienePin ? 'PIN guardado (cifrado). Escribe uno nuevo para cambiarlo' : 'Escribe un PIN' });
+        const campoPin = campo('PIN de registro', pin, 'El PIN se guarda como hash: no se puede ver, solo reemplazar.');
+        const togglePin = () => campoPin.classList.toggle('oculto', modo.value !== 'pin');
+        modo.addEventListener('change', togglePin);
+        togglePin();
+        vista.appendChild(bloque('Registro de cuentas', 'fa-solid fa-user-plus', null, campo('Modo de registro', modo), campoPin,
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('registro', { modo: modo.value, pin: pin.value }, e.currentTarget).then(r => { if (r) navegar(); })))));
+
+        const k = c.comentarios;
+        const activos = interruptor('Comentarios activados', k.activos);
+        const max = entrada(k.maxCaracteres, { type: 'number', min: 20, max: 2000 });
+        const espera = entrada(k.esperaSegundos, { type: 'number', min: 0, max: 3600 });
+        const porDia = entrada(k.maxPorDia, { type: 'number', min: 1, max: 1000 });
+        vista.appendChild(bloque('Comentarios', 'fa-solid fa-comments', 'Limites para evitar spam. Se aplican en el servidor, no solo en la pagina.', activos,
+            h('div', { class: 'rejilla-campos' },
+                campo('Maximo de caracteres', max, 'Entre 20 y 2000.'),
+                campo('Espera entre comentarios (segundos)', espera),
+                campo('Comentarios maximos por usuario y dia', porDia)),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('comentarios', { activos: activos.input.checked, maxCaracteres: max.value, esperaSegundos: espera.value, maxPorDia: porDia.value }, e.currentTarget)))));
+
+        const sol = c.solicitudes;
+        const solActivas = interruptor('Permitir que los usuarios sugieran enlaces', sol.activas);
+        const maxPend = entrada(sol.maxPendientes, { type: 'number', min: 1, max: 50 });
+        vista.appendChild(bloque('Solicitudes de enlaces', 'fa-solid fa-inbox', null, solActivas,
+            campo('Solicitudes pendientes maximas por usuario', maxPend),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('solicitudes', { activas: solActivas.input.checked, maxPendientes: maxPend.value }, e.currentTarget)))));
+    }
+
+    // ============================================================
+    //  PATREON
+    // ============================================================
+    async function vistaPatreon(vista) {
+        const c = await cargarConfig();
+        vaciar(vista);
+        const p = c.patreon;
+        const url = entrada(p.url, { type: 'url', placeholder: 'https://www.patreon.com/tu_pagina' });
+        const clientId = entrada(p.clientId, { placeholder: p.desdeEntorno.clientId ? 'Definido en variables de entorno' : 'Client ID' });
+        const secreto = entrada('', { type: 'password', autocomplete: 'off', placeholder: p.tieneClientSecret ? 'Guardado (cifrado). Escribe para reemplazar' : 'Client Secret' });
+        const creator = entrada('', { type: 'password', autocomplete: 'off', placeholder: p.tieneCreatorToken ? 'Guardado (cifrado). Escribe para reemplazar' : 'Creator Access Token' });
+        const callback = entrada(p.urlCallback, { readonly: true });
+        const estadoSecreto = ok => h('span', { class: 'secreto-estado ' + (ok ? 'tenue' : 'mudo') }, icono(ok ? 'fa-solid fa-lock' : 'fa-regular fa-circle'), ok ? 'Guardado cifrado' : 'Sin configurar');
+        const guardar = (extra, btn) => guardarConfig('patreon', { url: url.value.trim(), clientId: clientId.value.trim(), clientSecret: secreto.value, creatorToken: creator.value, ...extra }, btn).then(r => { if (r) navegar(); });
+
+        vista.appendChild(h('div', { class: 'alerta ' + (p.oauthActivo ? 'alerta-exito' : 'alerta-info') }, icono('fa-brands fa-patreon'),
+            h('div', null, h('strong', null, p.oauthActivo ? 'Vinculacion con Patreon activa' : 'Vinculacion con Patreon sin configurar'),
+                p.oauthActivo ? 'Los usuarios pueden vincular su cuenta y reciben automaticamente el nivel de su suscripcion.' : 'Con solo la URL ya aparece el boton "Apoyar". Para dar niveles automaticos, configura el cliente OAuth abajo.')));
+
+        vista.appendChild(bloque('Tu pagina de Patreon', 'fa-solid fa-hand-holding-heart', 'Donde los visitantes pueden suscribirse o donar.',
+            campo('URL de tu Patreon', url),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardar({}, e.currentTarget)))));
+
+        vista.appendChild(bloque('Vinculacion de cuentas (OAuth)', 'fa-solid fa-link', null,
+            h('ol', { class: 'tenue pequeno', style: { paddingLeft: '18px', marginTop: 0 } },
+                h('li', null, 'Entra en ', h('a', { href: 'https://www.patreon.com/portal/registration/register-clients', target: '_blank', rel: 'noopener' }, 'patreon.com/portal/registration/register-clients'), ' y crea un cliente.'),
+                h('li', null, 'En "Redirect URIs" pega exactamente la URL de retorno de abajo.'),
+                h('li', null, 'Copia aqui el Client ID, el Client Secret y el Creator Access Token.'),
+                h('li', null, 'Guarda y pulsa "Cargar niveles desde Patreon".')),
+            campo('URL de retorno (Redirect URI)', h('div', { class: 'copiar' }, callback, boton('Copiar', 'fa-solid fa-copy', 'btn-fantasma', () => { navigator.clipboard.writeText(callback.value).then(() => toast('Copiado.', 'exito')); })),
+                'Si usas un dominio propio, define PUBLIC_URL en Render para que esta URL sea la correcta.'),
+            h('div', { class: 'rejilla-campos' },
+                campo('Client ID', clientId),
+                h('div', null, campo('Client Secret', secreto), h('div', { class: 'fila', style: { marginTop: '-8px', marginBottom: '12px' } }, estadoSecreto(p.tieneClientSecret),
+                    p.tieneClientSecret ? boton('Borrar', null, 'btn-fantasma btn-sm', e => guardar({ borrarClientSecret: true }, e.currentTarget)) : null))),
+            h('div', null, campo('Creator Access Token', creator, 'Se usa para leer tus niveles (tiers). Lo encuentras en la pagina de tu cliente.'),
+                h('div', { class: 'fila', style: { marginTop: '-8px', marginBottom: '12px' } }, estadoSecreto(p.tieneCreatorToken),
+                    p.tieneCreatorToken ? boton('Borrar', null, 'btn-fantasma btn-sm', e => guardar({ borrarCreatorToken: true }, e.currentTarget)) : null)),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardar({}, e.currentTarget)))));
+
+        const tiers = p.tiers;
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'bloque-cabecera' },
+                h('div', null, h('h2', { class: 'bloque-titulo' }, icono('fa-solid fa-layer-group'), 'Niveles (tiers)'),
+                    h('p', { class: 'bloque-sub', style: { margin: 0 } }, p.tiersActualizados ? 'Actualizados ' + fechaRelativa(p.tiersActualizados) + '. El nivel 1 es el mas barato.' : 'Sin cargar: se usan niveles genericos (Nivel 1 a 5).')),
+                boton('Cargar niveles desde Patreon', 'fa-solid fa-rotate', 'btn-contorno', async e => {
+                    if (await accion(api('/api/admin/patreon/tiers', { metodo: 'POST' }), d => d.mensaje, e.currentTarget)) navegar();
+                })),
+            tiers.length ? h('div', { class: 'lista' }, tiers.map(t => {
+                const mensaje = areaTexto(p.mensajes[t.id] || '', { rows: 2, maxlength: 500, placeholder: 'Mensaje o beneficios extra que veran los usuarios (opcional)' });
+                return h('div', { class: 'item' },
+                    h('span', { class: 'insignia insignia-oro' }, 'Nivel ' + t.nivel),
+                    h('div', { class: 'crecer' }, h('div', { class: 'fila' }, h('strong', null, t.nombre), h('span', { class: 'tenue' }, '$' + t.precio.toFixed(2) + '/mes')), mensaje),
+                    boton('Guardar', null, 'btn-sm', async e => { await accion(api('/api/admin/patreon/mensajes/' + encodeURIComponent(t.id), { metodo: 'PUT', cuerpo: { mensaje: mensaje.value } }), 'Mensaje guardado.', e.currentTarget); }));
+            })) : h('div', { class: 'vacio' }, 'Aun no se cargaron niveles desde Patreon.')));
+    }
+
+    // ============================================================
+    //  ANUNCIOS
+    // ============================================================
+    async function vistaAnuncios(vista) {
+        const c = await cargarConfig();
+        vaciar(vista);
+        const a = c.anuncios;
+        const activos = interruptor('Mostrar anuncios', a.activos, 'Los usuarios con nivel de Patreon o "sin anuncios" nunca los ven.');
+        const script = areaTexto(a.bannerScript, { class: 'area codigo', rows: 6, maxlength: 8000, placeholder: '<script ...></script>' });
+        const imagen = campoSubida(a.bannerImagen, 'image/png,image/jpeg,image/gif,image/webp');
+        const enlace = entrada(a.bannerLink, { type: 'url', placeholder: 'https://...' });
+        const direct = entrada(a.directLink, { type: 'url', placeholder: 'https://...' });
+        vista.appendChild(bloque('Anuncios', 'fa-solid fa-bullhorn', 'Compatible con Adsterra, PropellerAds y cualquier red que de un codigo HTML. Consulta GUIA_ADSTERRA.md.',
+            activos,
+            h('hr', { class: 'separador' }),
+            campo('Banner por codigo (script)', script, 'Se ejecuta aislado dentro de un iframe. Si hay codigo, se usa este en vez del banner por imagen.'),
+            h('div', { class: 'rejilla-campos' }, campo('Banner por imagen (728x90)', imagen), campo('Enlace del banner por imagen', enlace)),
+            campo('Direct Link / Smart Link', direct, 'Se abre en otra pestana cuando un usuario sin suscripcion abre un enlace.'),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('anuncios', { activos: activos.input.checked, bannerScript: script.value, bannerImagen: imagen.input.value.trim(), bannerLink: enlace.value.trim(), directLink: direct.value.trim() }, e.currentTarget)))));
+    }
+
+    // ============================================================
+    //  APARIENCIA Y MUSICA
+    // ============================================================
+    async function vistaApariencia(vista) {
+        const c = await cargarConfig();
+        vaciar(vista);
+        const s = c.sitio;
+        const nombre = entrada(s.nombre, { maxlength: 60 });
+        const eslogan = entrada(s.eslogan, { maxlength: 120 });
+        const ico = selectorIcono(s.icono);
+        const c1 = h('input', { type: 'color', class: 'entrada-color', value: colorSeguro(s.colorPrimario, '#00e5ff') });
+        const c2 = h('input', { type: 'color', class: 'entrada-color', value: colorSeguro(s.colorSecundario, '#ff2bd6') });
+        [c1, c2].forEach(x => x.addEventListener('input', () => window.Nexus.aplicarTema({ colorPrimario: c1.value, colorSecundario: c2.value })));
+        const bienvenida = areaTexto(s.bienvenida, { rows: 3, maxlength: 1000, placeholder: 'Texto que aparece bajo el titulo del portal' });
+        const pie = areaTexto(s.piePagina, { rows: 2, maxlength: 300, placeholder: 'Texto del pie de pagina (ademas de los creditos de la plantilla)' });
+        const crt = interruptor('Efecto CRT activado por defecto', s.crtPorDefecto, 'Cada visitante puede apagarlo o encenderlo.');
+        const publico = interruptor('Contenido visible sin iniciar sesion', s.accesoPublico, 'Si esta apagado, hay que registrarse para ver enlaces y comentarios.');
+        vista.appendChild(bloque('Identidad del sitio', 'fa-solid fa-palette', null,
+            h('div', { class: 'rejilla-campos' }, campo('Nombre del sitio', nombre), campo('Eslogan', eslogan)),
+            h('div', { class: 'campo' }, h('span', { class: 'etiqueta' }, 'Icono'), ico),
+            h('div', { class: 'rejilla-campos' }, campo('Color principal', c1), campo('Color secundario', c2)),
+            campo('Texto de bienvenida', bienvenida), campo('Pie de pagina', pie), crt, publico,
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('sitio', {
+                nombre: nombre.value, eslogan: eslogan.value, icono: ico.input.value.trim(), colorPrimario: c1.value, colorSecundario: c2.value,
+                bienvenida: bienvenida.value, piePagina: pie.value, crtPorDefecto: crt.input.checked, accesoPublico: publico.input.checked
+            }, e.currentTarget)))));
+
+        const m = c.musica;
+        const urlMusica = campoSubida(m.url, 'audio/mpeg');
+        const activa = interruptor('Musica activada por defecto', m.activa, 'Los navegadores solo la reproducen despues de la primera interaccion del visitante.');
+        const volumen = h('input', { type: 'range', min: 0, max: 100, value: Math.round((m.volumen ?? 0.4) * 100), style: { width: '100%', accentColor: 'var(--primario)' } });
+        const valorVol = h('span', { class: 'mudo mini' }, volumen.value + '%');
+        volumen.addEventListener('input', () => { valorVol.textContent = volumen.value + '%'; });
+        vista.appendChild(bloque('Musica de fondo', 'fa-solid fa-music', null,
+            campo('Archivo de musica', urlMusica, 'MP3 de hasta 8 MB, una URL https:// o /musica/fondo.mp3. Dejalo vacio para quitar la musica.'),
+            activa, h('div', { class: 'campo' }, h('span', { class: 'etiqueta' }, 'Volumen inicial ', valorVol), volumen),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', e => guardarConfig('musica', { url: urlMusica.input.value.trim(), activa: activa.input.checked, volumen: volumen.value / 100 }, e.currentTarget)))));
+    }
+
+    // ============================================================
+    //  SERVIDORES
+    // ============================================================
+    const TIPOS_SERVIDOR = [['local', 'Local / redireccion de puertos'], ['aws', 'Amazon Web Services'], ['gcp', 'Google Cloud'], ['azure', 'Microsoft Azure'], ['digitalocean', 'DigitalOcean'], ['linode', 'Linode / Akamai'], ['vultr', 'Vultr'], ['otro', 'Otro']];
+
+    async function vistaServidores(vista) {
+        const r = await api('/api/admin/servidores');
+        if (!r.ok) return;
+        vaciar(vista);
+        vista.appendChild(h('section', { class: 'bloque' },
+            h('div', { class: 'bloque-cabecera' },
+                h('p', { class: 'bloque-sub', style: { margin: 0 } }, 'Inventario privado de tus servidores. Las claves y llaves privadas se guardan cifradas y son de solo escritura: no se vuelven a mostrar.'),
+                boton('Nuevo servidor', 'fa-solid fa-plus', 'btn-primario', () => editorServidor(null))),
+            r.datos.length ? h('div', { class: 'lista' }, r.datos.map(x => h('div', { class: 'item', style: { alignItems: 'center' } },
+                h('span', { class: 'punto' + (x.activo ? ' on' : '') }),
+                h('div', { class: 'crecer' },
+                    h('div', { class: 'fila envolver' }, h('strong', null, x.nombre), h('span', { class: 'insignia' }, (TIPOS_SERVIDOR.find(t => t[0] === x.tipo) || [0, x.tipo])[1]), x.region ? h('span', { class: 'insignia' }, x.region) : null),
+                    h('div', { class: 'mini mono tenue' }, `${x.usuario ? x.usuario + '@' : ''}${x.host || 'sin host'}:${x.puerto}`),
+                    x.tieneSecreto ? h('div', { class: 'mini mudo' }, icono('fa-solid fa-lock'), ' Clave guardada (cifrada)') : null,
+                    x.notas ? h('p', { class: 'mini tenue' }, x.notas) : null),
+                urlSegura(x.panel) ? h('a', { class: 'btn btn-fantasma btn-sm', href: urlSegura(x.panel), target: '_blank', rel: 'noopener noreferrer' }, icono('fa-solid fa-arrow-up-right-from-square'), 'Panel') : null,
+                botonIcono('fa-solid fa-copy', 'Copiar comando SSH', () => navigator.clipboard.writeText(`ssh ${x.usuario ? x.usuario + '@' : ''}${x.host} -p ${x.puerto}`).then(() => toast('Comando copiado.', 'exito'))),
+                botonIcono('fa-solid fa-pen', 'Editar', () => editorServidor(x)),
+                botonIcono('fa-solid fa-trash', 'Borrar', async () => {
+                    if (!await dialogo({ titulo: 'Borrar servidor', mensaje: `Se borrara "${x.nombre}".`, confirmar: 'Borrar', peligro: true })) return;
+                    if (await accion(api('/api/admin/servidores/' + encodeURIComponent(x.id), { metodo: 'DELETE' }), 'Servidor borrado.')) navegar();
+                }, 'btn-peligro'))))
+                : h('div', { class: 'vacio' }, icono('fa-solid fa-server'), 'No hay servidores registrados.')));
+    }
+
+    function editorServidor(x) {
+        const d = x || { tipo: 'otro', puerto: 22, activo: true };
+        const nombre = entrada(d.nombre, { maxlength: 60 });
+        const tipo = selector(TIPOS_SERVIDOR, d.tipo);
+        const host = entrada(d.host, { maxlength: 200, placeholder: '192.168.1.10 o mi-servidor.com' });
+        const puerto = entrada(d.puerto, { type: 'number', min: 1, max: 65535 });
+        const usuario = entrada(d.usuario, { maxlength: 60, placeholder: 'root, ubuntu...' });
+        const secreto = areaTexto('', { rows: 2, class: 'area codigo', placeholder: d.tieneSecreto ? 'Clave guardada (cifrada). Escribe para reemplazarla' : 'Contrasena o llave privada (opcional)' });
+        const borrarSecreto = interruptor('Borrar la clave guardada', false);
+        const panel = entrada(d.panel, { type: 'url', placeholder: 'https://...' });
+        const region = entrada(d.region, { maxlength: 60 });
+        const notas = areaTexto(d.notas, { rows: 2, maxlength: 1000 });
+        const activo = interruptor('Activo', d.activo);
+        modal(x ? 'Editar servidor' : 'Nuevo servidor', 'fa-solid fa-server', h('div', null,
+            h('div', { class: 'rejilla-campos' }, campo('Nombre', nombre), campo('Proveedor', tipo), campo('Host / IP', host), campo('Puerto SSH', puerto), campo('Usuario', usuario), campo('Region', region)),
+            campo('Clave o llave privada', secreto, 'Se guarda cifrada y nunca se vuelve a mostrar.'),
+            d.tieneSecreto ? borrarSecreto : null,
+            campo('URL del panel', panel), campo('Notas', notas), activo),
+            cerrar => [boton('Cancelar', null, 'btn-fantasma', cerrar), boton('Guardar', 'fa-solid fa-check', 'btn-primario', async e => {
+                const datos = { nombre: nombre.value.trim(), tipo: tipo.value, host: host.value.trim(), puerto: Number(puerto.value), usuario: usuario.value.trim(), secreto: secreto.value, borrarSecreto: borrarSecreto.input.checked, panel: panel.value.trim(), region: region.value.trim(), notas: notas.value, activo: activo.input.checked };
+                if (!datos.nombre) return toast('El nombre es obligatorio.', 'error');
+                const r = await accion(x ? api('/api/admin/servidores/' + encodeURIComponent(x.id), { metodo: 'PUT', cuerpo: datos }) : api('/api/admin/servidores', { metodo: 'POST', cuerpo: datos }), 'Servidor guardado.', e.currentTarget);
+                if (r) { cerrar(); navegar(); }
+            })], { ancho: true });
+    }
+
+    // ============================================================
+    //  DATOS Y RESPALDOS
+    // ============================================================
+    async function vistaDatos(vista) {
+        const r = await api('/api/admin/resumen');
+        if (!r.ok) return;
+        S.resumen = r.datos;
+        actualizarEstadoGuardado();
+        vaciar(vista);
+        const a = r.datos.almacen;
+        const fila = (k, v) => h('tr', null, h('td', { class: 'tenue', style: { width: '200px' } }, k), h('td', null, v));
+        vista.appendChild(bloque('Almacenamiento', infoAlmacen(a).icono, infoAlmacen(a).texto,
+            h('table', { class: 'tabla' }, h('tbody', null,
+                fila('Destino', a.descripcion),
+                fila('Cifrado', a.cifrado + ' (clave DATA_KEY)'),
+                fila('Ultimo guardado', a.ultimoGuardado ? fechaCorta(a.ultimoGuardado) : 'nunca'),
+                fila('Guardados en esta sesion', String(a.guardados)),
+                fila('Estado', a.ultimoError ? h('span', { style: { color: 'var(--peligro)' } }, a.ultimoError) : (a.pendiente ? 'Hay cambios pendientes' : 'Todo guardado')))),
+            a.avisos.map(x => h('div', { class: 'alerta alerta-aviso', style: { marginTop: '12px' } }, icono('fa-solid fa-triangle-exclamation'), h('div', null, x))),
+            h('div', { class: 'acciones-form' },
+                boton('Probar conexion', 'fa-solid fa-plug', 'btn-fantasma', async e => {
+                    const d = await accion(api('/api/admin/almacen/probar', { metodo: 'POST' }), null, e.currentTarget);
+                    if (d) toast('Conexion correcta: ' + d.resultado.detalle + ((d.resultado.avisos || []).length ? '. ' + d.resultado.avisos.join(' ') : ''), d.resultado.avisos && d.resultado.avisos.length ? 'aviso' : 'exito', 7000);
+                }),
+                boton('Guardar ahora', 'fa-solid fa-floppy-disk', 'btn-primario', async e => { if (await accion(api('/api/admin/almacen/guardar', { metodo: 'POST' }), 'Datos guardados.', e.currentTarget)) navegar(); }))));
+
+        const restaurar = h('input', { type: 'file', accept: '.enc,.json', class: 'oculto' });
+        restaurar.addEventListener('change', async () => {
+            const archivo = restaurar.files[0];
+            restaurar.value = '';
+            if (!archivo) return;
+            if (!await dialogo({ titulo: 'Restaurar respaldo', mensaje: 'Se reemplazaran TODOS los datos actuales por los del respaldo (antes se guarda una copia cifrada del estado actual). Tu cuenta de admin se conserva.', confirmar: 'Restaurar', peligro: true })) return;
+            const d = await accion(api('/api/admin/respaldo', { metodo: 'POST', crudo: await archivo.arrayBuffer() }), x => x.mensaje);
+            if (d) navegar();
+        });
+        vista.appendChild(bloque('Respaldo completo', 'fa-solid fa-box-archive', 'El respaldo va cifrado: solo se puede restaurar con la misma DATA_KEY. Tambien acepta respaldos JSON de la version anterior (se convierten y se cifran).',
+            h('div', { class: 'acciones-form', style: { justifyContent: 'flex-start' } },
+                boton('Descargar respaldo cifrado', 'fa-solid fa-download', 'btn-primario', () => descargar('/api/admin/respaldo')),
+                boton('Restaurar respaldo', 'fa-solid fa-upload', 'btn-peligro', () => restaurar.click()), restaurar)));
+
+        const importar = h('input', { type: 'file', accept: '.json', class: 'oculto' });
+        importar.addEventListener('change', async () => {
+            const archivo = importar.files[0];
+            importar.value = '';
+            if (!archivo) return;
+            let datos;
+            try { datos = JSON.parse(await archivo.text()); } catch (e) { return toast('El archivo no es un JSON valido.', 'error'); }
+            const importarCon = async (modo, cerrar, btn) => {
+                const d = await accion(api('/api/admin/importar/contenido', { metodo: 'POST', cuerpo: { datos, modo } }), x => x.mensaje, btn);
+                if (d) { cerrar(); navegar(); }
+            };
+            modal('Importar contenido', 'fa-solid fa-file-import',
+                h('p', { class: 'tenue' }, '"Anadir" suma las categorias y enlaces nuevos (omite URLs repetidas). "Reemplazar" borra los actuales y deja solo los del archivo.'),
+                cerrar => [boton('Cancelar', null, 'btn-fantasma', cerrar),
+                    boton('Reemplazar todo', 'fa-solid fa-triangle-exclamation', 'btn-peligro', e => importarCon('reemplazar', cerrar, e.currentTarget)),
+                    boton('Anadir', 'fa-solid fa-plus', 'btn-primario', e => importarCon('anadir', cerrar, e.currentTarget))]);
+        });
+        vista.appendChild(bloque('Contenido (categorias y enlaces)', 'fa-solid fa-file-export', 'Exporta o importa solo el contenido publico en JSON legible, por ejemplo para compartir tu coleccion o pasarla a otro sitio con esta plantilla.',
+            h('div', { class: 'acciones-form', style: { justifyContent: 'flex-start' } },
+                boton('Exportar contenido', 'fa-solid fa-file-export', 'btn-fantasma', () => descargar('/api/admin/exportar/contenido')),
+                boton('Importar contenido', 'fa-solid fa-file-import', 'btn-fantasma', () => importar.click()), importar)));
+    }
+
+    // ============================================================
+    //  CUENTA ADMIN
+    // ============================================================
+    async function vistaCuenta(vista) {
+        const c = await cargarConfig();
+        vaciar(vista);
+        const usuario = entrada(c.admin.usuario, { maxlength: 24, autocomplete: 'username' });
+        const actual = entrada('', { type: 'password', autocomplete: 'current-password' });
+        const nueva = entrada('', { type: 'password', autocomplete: 'new-password', minlength: 8 });
+        const repetir = entrada('', { type: 'password', autocomplete: 'new-password' });
+        vista.appendChild(bloque('Cuenta de administrador', 'fa-solid fa-user-shield',
+            c.admin.origen === 'env' ? 'Ahora mismo se usan las credenciales de las variables ADMIN_USER / ADMIN_PASS. Al cambiarlas aqui, el panel pasa a tener prioridad.' : 'Credenciales gestionadas desde el panel. Para recuperarlas, arranca el servidor con ADMIN_RESET=true y vuelven a valer ADMIN_USER / ADMIN_PASS.',
+            campo('Usuario', usuario, '3 a 24 caracteres: letras, numeros, punto, guion o guion bajo.'),
+            campo('Clave actual', actual),
+            h('div', { class: 'rejilla-campos' }, campo('Clave nueva (opcional)', nueva, 'Minimo 8 caracteres.'), campo('Repite la clave nueva', repetir)),
+            h('div', { class: 'alerta alerta-info' }, icono('fa-solid fa-lock'), h('div', null, 'La clave se guarda con hash scrypt dentro de la base cifrada: nunca se almacena ni se muestra en texto plano.')),
+            h('div', { class: 'acciones-form' }, boton('Guardar', 'fa-solid fa-check', 'btn-primario', async e => {
+                if (nueva.value && nueva.value !== repetir.value) return toast('Las claves nuevas no coinciden.', 'error');
+                if (nueva.value && nueva.value.length < 8) return toast('La clave nueva debe tener al menos 8 caracteres.', 'error');
+                const r = await accion(api('/api/admin/cuenta', { metodo: 'PUT', cuerpo: { usuario: usuario.value.trim(), claveActual: actual.value, claveNueva: nueva.value } }), 'Cuenta actualizada.', e.currentTarget);
+                if (r) navegar();
+            }))));
+        vista.appendChild(bloqueDosPasos(c.admin.dosPasos));
+    }
+
+    function bloqueDosPasos(d) {
+        const clave = entrada('', { type: 'password', autocomplete: 'current-password' });
+        const codigo = entrada('', { autocomplete: 'one-time-code', maxlength: 20 });
+        const acciones = (...b) => h('div', { class: 'acciones-form' }, ...b);
+        const titulo = ['Verificacion en 2 pasos', 'fa-solid fa-shield-halved'];
+
+        if (d.metodo) {
+            const nombre = d.metodo === 'app' ? 'app de autenticacion' : 'correo a ' + d.correo;
+            return bloque(...titulo, `Activa con ${nombre}. Codigos de respaldo sin usar: ${d.codigosRestantes}. Para cambiar de metodo, desactivala y vuelve a activarla.`,
+                campo('Clave actual', clave),
+                campo('Codigo de verificacion', codigo, 'De la app, del correo o un codigo de respaldo.'),
+                acciones(
+                    d.metodo === 'correo' ? boton('Enviarme un codigo', 'fa-solid fa-envelope', 'btn-fantasma', e => accion(api('/api/admin/2fa/enviar', { metodo: 'POST' }), 'Codigo enviado.', e.currentTarget)) : null,
+                    boton('Desactivar', 'fa-solid fa-power-off', 'btn-peligro', async e => {
+                        if (await accion(api('/api/admin/2fa/desactivar', { metodo: 'POST', cuerpo: { claveActual: clave.value, codigo: codigo.value } }), 'Verificacion en 2 pasos desactivada.', e.currentTarget)) navegar();
+                    })));
+        }
+
+        const destino = entrada('', { type: 'email', placeholder: 'tucorreo@gmail.com', autocomplete: 'email' });
+        const paso2 = h('div', { class: 'oculto' });
+
+        async function empezar(metodo, botonEl) {
+            const r = await accion(api('/api/admin/2fa/iniciar', { metodo: 'POST', cuerpo: { metodo, claveActual: clave.value, correo: destino.value.trim() } }), null, botonEl);
+            if (!r) return;
+            codigo.value = '';
+            vaciar(paso2).classList.remove('oculto');
+            paso2.append(
+                metodo === 'app'
+                    ? h('div', null,
+                        h('p', { class: 'tenue' }, 'Escanea este QR con Google Authenticator, Microsoft Authenticator o Authy, o escribe la clave a mano.'),
+                        h('img', { src: r.qr, alt: 'Codigo QR', width: 220, height: 220 }),
+                        h('p', { style: { overflowWrap: 'anywhere' } }, h('code', null, r.secreto)))
+                    : h('p', { class: 'tenue' }, 'Te enviamos un codigo a ' + destino.value.trim() + '.'),
+                campo('Codigo de 6 digitos', codigo),
+                acciones(boton('Confirmar y activar', 'fa-solid fa-check', 'btn-primario', async e => {
+                    const ok = await accion(api('/api/admin/2fa/confirmar', { metodo: 'POST', cuerpo: { codigo: codigo.value } }), 'Verificacion en 2 pasos activada.', e.currentTarget);
+                    if (ok) mostrarCodigos(ok.codigos);
+                })));
+            codigo.focus();
+        }
+
+        return bloque(...titulo, 'Pide un segundo codigo al entrar al panel, ademas de la clave.',
+            campo('Clave actual', clave),
+            campo('Correo para recibir codigos (solo metodo por correo)', destino,
+                d.correoDisponible ? null : 'El envio de correo no esta configurado todavia: define GMAIL_USER y GMAIL_APP_PASSWORD, o vincula Google (ver README).'),
+            acciones(
+                boton('Usar app de autenticacion', 'fa-solid fa-mobile-screen', 'btn-primario', e => empezar('app', e.currentTarget)),
+                boton('Usar correo', 'fa-solid fa-envelope', 'btn-fantasma', e => empezar('correo', e.currentTarget), { disabled: !d.correoDisponible })),
+            paso2);
+    }
+
+    // Los codigos de respaldo se muestran una sola vez
+    function mostrarCodigos(codigos) {
+        const fondo = h('div', { class: 'modal-fondo', role: 'dialog', 'aria-modal': 'true' });
+        fondo.dataset.fijo = '1';
+        fondo.appendChild(h('div', { class: 'modal' },
+            h('h3', null, icono('fa-solid fa-key'), 'Codigos de respaldo'),
+            h('p', { class: 'tenue' }, 'Guardalos en un lugar seguro: no se vuelven a mostrar. Cada uno sirve una sola vez si pierdes el telefono o el correo.'),
+            h('pre', { style: { userSelect: 'all', textAlign: 'center' } }, codigos.join('\n')),
+            h('div', { class: 'modal-acciones' }, boton('Ya los guarde', 'fa-solid fa-check', 'btn-primario', () => { fondo.remove(); navegar(); }))));
+        document.body.appendChild(fondo);
+    }
+
+    // ============================================================
+    //  ARRANQUE
+    // ============================================================
+    if (window.NEXUS && window.NEXUS.sitio) window.Nexus.aplicarTema(window.NEXUS.sitio);
+    if (S.token) entrarPanel(); else mostrarLogin();
+})();
