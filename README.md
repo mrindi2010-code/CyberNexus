@@ -3,7 +3,7 @@
 Plantilla de **portal de recursos** (directorio de enlaces) con panel de administración, cuentas de usuario, comentarios, sugerencias de enlaces, niveles de acceso con **Patreon** y anuncios.
 Los datos se guardan **cifrados**: en el disco cuando la usas en local, o en un **repositorio privado de GitHub** o en **Google Drive** cuando la publicas en **Render**.
 
-> Plantilla creada por **[TU_NOMBRE](https://github.com/TU_USUARIO)**. Si la usas, mantén el crédito del pie de página. Ver [Créditos](#créditos).
+> Plantilla creada por **[MrIndi](https://github.com/mrindi2010-code)**. Si la usas, mantén el crédito del pie de página. Ver [Créditos](#créditos).
 
 ---
 
@@ -149,6 +149,6 @@ public/                Portal, panel y páginas legales
 
 ## Créditos
 
-Plantilla **Cyber Nexus** creada por **TU_NOMBRE** — <https://github.com/TU_USUARIO/cyber-nexus>.
+Plantilla **Cyber Nexus** creada por **MrIndi** — <https://github.com/mrindi2010-code/CyberNexus>.
 
 Puedes usarla, modificarla y publicarla según la licencia [MIT](LICENSE). Como reconocimiento, te pido que mantengas la línea *"Hecho con la plantilla Cyber Nexus"* en el pie de página.
