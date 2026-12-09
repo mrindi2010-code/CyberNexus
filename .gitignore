@@ -1,5 +1,4 @@
 node_modules/
-.env
 .env.*
 !.env.example
 # Datos locales (cifrados, pero personales) y su clave
