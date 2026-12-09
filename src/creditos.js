@@ -6,6 +6,6 @@
 module.exports = {
     plantilla: 'Cyber Nexus',
     version: '3.0.0',
-    autor: 'TU_NOMBRE',
-    url: 'https://github.com/TU_USUARIO/cyber-nexus'
+    autor: 'MrIndi',
+    url: 'https://github.com/mrindi2010-code/CyberNexus'
 };
