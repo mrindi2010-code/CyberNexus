@@ -1,8 +1,6 @@
 node_modules/
 .env.*
 !.env.example
-# Datos locales (cifrados, pero personales) y su clave
-datos/
 *.key
 *.enc
 *.log
